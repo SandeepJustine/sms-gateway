@@ -1,7 +1,7 @@
 </main>
-    <footer class="bg-gray-800 text-white p-4 mt-8">
+    <footer class="bg-custom-primary text-white p-4">
         <div class="container mx-auto text-center">
-            &copy; <?php echo date('Y'); ?> Bulk SMS Application
+            &copy; <?php echo date('Y'); ?> Tech265 Bulk SMS Application
         </div>
     </footer>
 </body>

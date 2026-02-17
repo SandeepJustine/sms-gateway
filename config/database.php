@@ -26,6 +26,8 @@ class Database {
 // Create database connection
 $database = new Database();
 $db = $database->getConnection();
+// Ensure compatibility with code expecting `$pdo`
+$pdo = $db;
 
 // Start session
 if (session_status() == PHP_SESSION_NONE) {

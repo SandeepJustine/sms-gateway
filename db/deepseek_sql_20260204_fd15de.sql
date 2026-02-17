@@ -1,0 +1,1 @@
+ALTER TABLE users ADD design_preferences TEXT NULL;

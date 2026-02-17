@@ -3,12 +3,18 @@ require_once 'config/database.php';
 require_once 'includes/auth.php';
 require_once 'includes/analytics.php';
 
-if (!$auth->isLoggedIn()) {
+if (!isLoggedIn()) {
     header("Location: login.php");
     exit();
 }
 
-$user = $auth->getUser($_SESSION['user_id']);
+// Fetch current user theme settings (no auth object in this project)
+$stmt = $pdo->prepare("SELECT theme_color, custom_css FROM users WHERE id = ?");
+$stmt->execute([$_SESSION['user_id']]);
+$user = $stmt->fetch(PDO::FETCH_ASSOC);
+if (!$user) {
+    $user = ['theme_color' => '#4F46E5', 'custom_css' => ''];
+}
 
 // Set default period
 $period = isset($_GET['period']) ? $_GET['period'] : '30days';
@@ -17,6 +23,80 @@ $report_type = isset($_GET['report']) ? $_GET['report'] : 'dashboard';
 // Get analytics data
 $dashboard_stats = $analytics->getDashboardStats($_SESSION['user_id'], $period);
 $predictive_insights = $analytics->getPredictiveInsights($_SESSION['user_id']);
+
+// Logs filters and data
+$log_status = isset($_GET['log_status']) ? $_GET['log_status'] : ''; // '', 'sent', 'failed', 'pending'
+$log_recipient = isset($_GET['log_recipient']) ? trim($_GET['log_recipient']) : '';
+$log_start = isset($_GET['log_start']) ? $_GET['log_start'] : date('Y-m-d', strtotime('-30 days'));
+$log_end = isset($_GET['log_end']) ? $_GET['log_end'] : date('Y-m-d');
+$page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
+$per_page = 20;
+$offset = ($page - 1) * $per_page;
+
+// Build logs query with filters
+$log_conditions = ["user_id = :user_id", "DATE(sent_at) BETWEEN :start_date AND :end_date"]; 
+$log_params = [
+    ':user_id' => $_SESSION['user_id'],
+    ':start_date' => $log_start,
+    ':end_date' => $log_end
+];
+if ($log_status !== '') {
+    $log_conditions[] = "status = :status";
+    $log_params[':status'] = $log_status;
+}
+if ($log_recipient !== '') {
+    $log_conditions[] = "recipient LIKE :recipient";
+    $log_params[':recipient'] = "%" . $log_recipient . "%";
+}
+
+$where_clause = implode(' AND ', $log_conditions);
+
+// Count for pagination
+$count_sql = "SELECT COUNT(*) AS total FROM sms_logs WHERE $where_clause";
+$count_stmt = $pdo->prepare($count_sql);
+foreach ($log_params as $k => $v) {
+    $count_stmt->bindValue($k, $v);
+}
+$count_stmt->execute();
+$total_rows = (int)$count_stmt->fetch(PDO::FETCH_ASSOC)['total'];
+$total_pages = max(1, (int)ceil($total_rows / $per_page));
+
+// Fetch paginated logs
+$logs_sql = "SELECT id, recipient, message, status, cost, gateway_response, sent_at
+             FROM sms_logs WHERE $where_clause
+             ORDER BY sent_at DESC
+             LIMIT :limit OFFSET :offset";
+$logs_stmt = $pdo->prepare($logs_sql);
+foreach ($log_params as $k => $v) {
+    $logs_stmt->bindValue($k, $v);
+}
+$logs_stmt->bindValue(':limit', $per_page, PDO::PARAM_INT);
+$logs_stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+$logs_stmt->execute();
+$logs_data = $logs_stmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Export filtered logs to CSV
+if (isset($_GET['export']) && $_GET['export'] === 'csv' && (isset($_GET['report']) ? $_GET['report'] === 'logs' : true)) {
+    $export_sql = "SELECT id, DATE(sent_at) AS date, recipient, status, cost, gateway_response
+                   FROM sms_logs WHERE $where_clause ORDER BY sent_at DESC";
+    $export_stmt = $pdo->prepare($export_sql);
+    foreach ($log_params as $k => $v) { $export_stmt->bindValue($k, $v); }
+    $export_stmt->execute();
+    $export_rows = $export_stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $filename = "logs_" . date('Y-m-d_H-i-s') . ".csv";
+    header('Content-Type: text/csv');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    $out = fopen('php://output', 'w');
+    if (!empty($export_rows)) {
+        fputcsv($out, array_keys($export_rows[0]));
+        foreach ($export_rows as $row) { fputcsv($out, $row); }
+    } else {
+        fputcsv($out, ['No data']);
+    }
+    fclose($out);
+    exit();
+}
 
 // Handle report generation
 if (isset($_GET['generate'])) {
@@ -39,55 +119,29 @@ if (isset($_GET['generate'])) {
     }
 }
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Advanced Reports - <?php echo SITE_NAME; ?></title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- Date Range Picker -->
-    <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.css" />
-    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
-    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.min.js"></script>
-    <style>
-        :root {
-            --primary-color: <?php echo $user['theme_color']; ?>;
-        }
-        <?php echo $user['custom_css']; ?>
-        
-        .heatmap-cell {
-            transition: all 0.3s ease;
-            cursor: pointer;
-        }
-        .heatmap-cell:hover {
-            transform: scale(1.1);
-            z-index: 10;
-        }
-        .stat-card {
-            backdrop-filter: blur(10px);
-            background: rgba(255, 255, 255, 0.9);
-        }
-        .prediction-chart {
-            position: relative;
-        }
-        .confidence-bar {
-            height: 4px;
-            border-radius: 2px;
-            margin-top: 4px;
-        }
-        .confidence-high { background: linear-gradient(90deg, #10b981, #34d399); }
-        .confidence-medium { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
-        .confidence-low { background: linear-gradient(90deg, #ef4444, #f87171); }
-    </style>
-</head>
-<body class="bg-gray-50">
-    <?php include 'includes/navbar.php'; ?>
-    
-    <main class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+<?php include 'templates/header.php'; ?>
+<!-- Report page specific assets -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.css" />
+<script src="https://cdn.jsdelivr.net/momentjs/latest/moment.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.min.js"></script>
+<style>
+    :root {
+        --primary-color: <?php echo $user['theme_color']; ?>;
+    }
+    <?php echo $user['custom_css']; ?>
+    .heatmap-cell { transition: all 0.3s ease; cursor: pointer; }
+    .heatmap-cell:hover { transform: scale(1.1); z-index: 10; }
+    .stat-card { backdrop-filter: blur(10px); background: rgba(255, 255, 255, 0.9); }
+    .prediction-chart { position: relative; }
+    .confidence-bar { height: 4px; border-radius: 2px; margin-top: 4px; }
+    .confidence-high { background: linear-gradient(90deg, #10b981, #34d399); }
+    .confidence-medium { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .confidence-low { background: linear-gradient(90deg, #ef4444, #f87171); }
+</style>
+
+<div class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <div class="px-4 py-6 sm:px-0">
             <!-- Header with Filters -->
             <div class="mb-8">
@@ -229,11 +283,15 @@ if (isset($_GET['generate'])) {
                         </button>
                         <button onclick="showTab('predictive')" 
                                 class="tab-button py-4 px-1 border-b-2 font-medium text-sm <?php echo $report_type == 'predictive' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'; ?>">
-                            <i class="fas fa-crystal-ball mr-2"></i>Predictive Insights
+                            <i class="fas fa-brain mr-2"></i>Predictive Insights
                         </button>
                         <button onclick="showTab('detailed')" 
                                 class="tab-button py-4 px-1 border-b-2 font-medium text-sm <?php echo $report_type == 'detailed' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'; ?>">
                             <i class="fas fa-file-alt mr-2"></i>Detailed Reports
+                        </button>
+                        <button onclick="showTab('logs')" 
+                                class="tab-button py-4 px-1 border-b-2 font-medium text-sm <?php echo $report_type == 'logs' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'; ?>">
+                            <i class="fas fa-table mr-2"></i>Logs
                         </button>
                     </nav>
                 </div>
@@ -973,9 +1031,104 @@ if (isset($_GET['generate'])) {
                         </div>
                     </div>
                 </div>
+
+                <!-- Logs Tab -->
+                <div id="logsTab" class="tab-pane <?php echo $report_type == 'logs' ? 'block' : 'hidden'; ?>">
+                    <div class="bg-white rounded-xl shadow">
+                        <div class="p-6 border-b">
+                            <h3 class="text-lg font-bold text-gray-900">SMS Logs</h3>
+                            <p class="text-gray-600 mt-1">Filter, review, and export your SMS logs</p>
+                        </div>
+                        <div class="p-6">
+                            <form method="GET" class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
+                                <input type="hidden" name="report" value="logs" />
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Start Date</label>
+                                    <input type="date" name="log_start" value="<?php echo htmlspecialchars($log_start); ?>" class="w-full px-3 py-2 border rounded-lg" />
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">End Date</label>
+                                    <input type="date" name="log_end" value="<?php echo htmlspecialchars($log_end); ?>" class="w-full px-3 py-2 border rounded-lg" />
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Status</label>
+                                    <select name="log_status" class="w-full px-3 py-2 border rounded-lg">
+                                        <option value="" <?php echo $log_status === '' ? 'selected' : ''; ?>>All</option>
+                                        <option value="sent" <?php echo $log_status === 'sent' ? 'selected' : ''; ?>>Sent</option>
+                                        <option value="failed" <?php echo $log_status === 'failed' ? 'selected' : ''; ?>>Failed</option>
+                                        <option value="pending" <?php echo $log_status === 'pending' ? 'selected' : ''; ?>>Pending</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Recipient</label>
+                                    <input type="text" name="log_recipient" value="<?php echo htmlspecialchars($log_recipient); ?>" placeholder="e.g. +123..." class="w-full px-3 py-2 border rounded-lg" />
+                                </div>
+                                <div class="flex items-end gap-2">
+                                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Apply</button>
+                                    <a href="report.php?report=logs&export=csv&log_start=<?php echo urlencode($log_start); ?>&log_end=<?php echo urlencode($log_end); ?>&log_status=<?php echo urlencode($log_status); ?>&log_recipient=<?php echo urlencode($log_recipient); ?>" class="px-4 py-2 bg-green-100 text-green-700 rounded-lg hover:bg-green-200">
+                                        <i class="fas fa-file-csv mr-2"></i>Export CSV
+                                    </a>
+                                </div>
+                            </form>
+
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full text-sm">
+                                    <thead>
+                                        <tr class="bg-gray-50">
+                                            <th class="px-4 py-2 text-left">Date</th>
+                                            <th class="px-4 py-2 text-left">Recipient</th>
+                                            <th class="px-4 py-2 text-left">Message</th>
+                                            <th class="px-4 py-2 text-left">Status</th>
+                                            <th class="px-4 py-2 text-left">Cost</th>
+                                            <th class="px-4 py-2 text-left">Gateway Response</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php if (!empty($logs_data)): ?>
+                                            <?php foreach ($logs_data as $log): ?>
+                                            <tr class="border-t">
+                                                <td class="px-4 py-2 whitespace-nowrap"><?php echo htmlspecialchars(date('Y-m-d H:i', strtotime($log['sent_at']))); ?></td>
+                                                <td class="px-4 py-2 break-all"><?php echo htmlspecialchars($log['recipient']); ?></td>
+                                                <td class="px-4 py-2 max-w-xs truncate" title="<?php echo htmlspecialchars($log['message']); ?>"><?php echo htmlspecialchars($log['message']); ?></td>
+                                                <td class="px-4 py-2">
+                                                    <span class="px-2 py-1 rounded text-xs <?php 
+                                                        echo $log['status'] === 'sent' ? 'bg-green-100 text-green-800' : ($log['status'] === 'failed' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'); ?>">
+                                                        <?php echo htmlspecialchars(ucfirst($log['status'])); ?>
+                                                    </span>
+                                                </td>
+                                                <td class="px-4 py-2"><?php echo number_format((float)$log['cost'], 2); ?></td>
+                                                <td class="px-4 py-2 max-w-xs truncate" title="<?php echo htmlspecialchars($log['gateway_response'] ?? ''); ?>"><?php echo htmlspecialchars($log['gateway_response'] ?? ''); ?></td>
+                                            </tr>
+                                            <?php endforeach; ?>
+                                        <?php else: ?>
+                                            <tr>
+                                                <td colspan="6" class="px-4 py-6 text-center text-gray-500">No logs found for the selected filters.</td>
+                                            </tr>
+                                        <?php endif; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Pagination -->
+                            <div class="mt-4 flex justify-between items-center">
+                                <div class="text-sm text-gray-600">Showing page <?php echo $page; ?> of <?php echo $total_pages; ?> (<?php echo $total_rows; ?> records)</div>
+                                <div class="flex gap-2">
+                                    <?php 
+                                    $base = 'report.php?report=logs&log_start=' . urlencode($log_start) . '&log_end=' . urlencode($log_end) . '&log_status=' . urlencode($log_status) . '&log_recipient=' . urlencode($log_recipient);
+                                    if ($page > 1): ?>
+                                        <a class="px-3 py-2 border rounded" href="<?php echo $base . '&page=' . ($page - 1); ?>">Prev</a>
+                                    <?php endif; ?>
+                                    <?php if ($page < $total_pages): ?>
+                                        <a class="px-3 py-2 border rounded" href="<?php echo $base . '&page=' . ($page + 1); ?>">Next</a>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
-    </main>
+    </div>
     
     <!-- JavaScript for Charts and Interactions -->
     <script>
@@ -1152,9 +1305,9 @@ if (isset($_GET['generate'])) {
         
         // Performance Chart
         const performanceCtx = document.getElementById('performanceChart')?.getContext('2d');
-        if (performanceCtx && $dashboard_stats['performance']['daily_trends']) {
+        if (performanceCtx) {
             const dailyData = <?php echo json_encode($dashboard_stats['performance']['daily_trends'] ?? []); ?>;
-            
+            if (dailyData && dailyData.length) {
             new Chart(performanceCtx, {
                 type: 'bar',
                 data: {
@@ -1183,13 +1336,14 @@ if (isset($_GET['generate'])) {
                     }
                 }
             });
+            }
         }
         
         // Cost Trend Chart
         const costTrendCtx = document.getElementById('costTrendChart')?.getContext('2d');
-        if (costTrendCtx && $dashboard_stats['performance']['daily_trends']) {
+        if (costTrendCtx) {
             const dailyData = <?php echo json_encode($dashboard_stats['performance']['daily_trends'] ?? []); ?>;
-            
+            if (dailyData && dailyData.length) {
             new Chart(costTrendCtx, {
                 type: 'line',
                 data: {
@@ -1227,6 +1381,7 @@ if (isset($_GET['generate'])) {
                     }
                 }
             });
+            }
         }
         
         // Prediction Chart
@@ -1329,5 +1484,4 @@ if (isset($_GET['generate'])) {
         updateCharts();
     });
     </script>
-</body>
-</html>
+<?php include 'templates/footer.php'; ?>

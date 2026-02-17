@@ -1,5 +1,11 @@
 <?php
 require_once 'config/database.php';
+// Composer autoload for Dompdf & PhpSpreadsheet
+if (file_exists(__DIR__ . '/../vendor/autoload.php')) {
+    require_once __DIR__ . '/../vendor/autoload.php';
+} else {
+    error_log('Composer autoload not found: vendor/autoload.php');
+}
 
 class AnalyticsProcessor {
     private $db;
@@ -133,6 +139,24 @@ class AnalyticsProcessor {
         
         return ['start' => $start_date, 'end' => $end_date];
     }
+
+    // Fetch basic user info for report headers
+    private function getUserInfo($user_id) {
+        try {
+            $stmt = $this->db->prepare("SELECT username, email FROM users WHERE id = :user_id");
+            $stmt->bindParam(':user_id', $user_id);
+            $stmt->execute();
+            $u = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$u) return ['username' => 'Unknown', 'email' => ''];
+            return [
+                'username' => (string)$u['username'],
+                'email' => (string)$u['email'],
+            ];
+        } catch (PDOException $e) {
+            error_log('getUserInfo error: ' . $e->getMessage());
+            return ['username' => 'Unknown', 'email' => ''];
+        }
+    }
     
     private function getSMSStats($user_id, $date_range) {
         $query = "
@@ -193,6 +217,24 @@ class AnalyticsProcessor {
         $stmt->execute();
         
         $result = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        // Fallback: derive total SMS cost directly from logs when balance_history is empty
+        $logsCostSql = "
+            SELECT SUM(cost) as total_sms_cost_logs
+            FROM sms_logs 
+            WHERE user_id = :user_id 
+            AND DATE(sent_at) BETWEEN :start_date AND :end_date
+        ";
+        $logsStmt = $this->db->prepare($logsCostSql);
+        $logsStmt->bindParam(':user_id', $user_id);
+        $logsStmt->bindParam(':start_date', $date_range['start']);
+        $logsStmt->bindParam(':end_date', $date_range['end']);
+        $logsStmt->execute();
+        $logsCost = $logsStmt->fetch(PDO::FETCH_ASSOC);
+        $total_sms_cost_final = (float)($result['total_sms_cost'] ?? 0);
+        if ($total_sms_cost_final <= 0) {
+            $total_sms_cost_final = (float)($logsCost['total_sms_cost_logs'] ?? 0);
+        }
         
         // Get current balance
         $balance_query = "SELECT sms_balance FROM users WHERE id = :user_id";
@@ -204,13 +246,13 @@ class AnalyticsProcessor {
         // Calculate cost per SMS
         $sms_stats = $this->getSMSStats($user_id, $date_range);
         $cost_per_sms = $sms_stats['total_sent'] > 0 
-            ? round(($result['total_sms_cost'] ?? 0) / $sms_stats['total_sent'], 2) 
+            ? round($total_sms_cost_final / $sms_stats['total_sent'], 2) 
             : 0;
         
         return [
             'total_credit' => (float)$result['total_credit'],
             'total_debit' => (float)$result['total_debit'],
-            'total_sms_cost' => (float)$result['total_sms_cost'],
+            'total_sms_cost' => $total_sms_cost_final,
             'current_balance' => (float)$balance['sms_balance'],
             'cost_per_sms' => $cost_per_sms,
             'transaction_days' => (int)$result['transaction_days']
@@ -496,6 +538,136 @@ class AnalyticsProcessor {
             'months_analyzed' => count($monthly_data)
         ];
     }
+
+    // Fallback generators to avoid undefined method errors and provide usable exports
+    private function generateComprehensiveReport($user_id, $params = []) {
+        $period = isset($params['period']) ? $params['period'] : '30days';
+        $range = $this->getDateRange($period);
+        $stats = $this->getDashboardStats($user_id, $period);
+        $user = $this->getUserInfo($user_id);
+
+        // Flatten daily trends for exportable rows
+        $daily = $this->getPerformanceStats($user_id, $range);
+        $rows = [];
+        foreach ($daily['daily_trends'] as $day) {
+            $rows[] = [
+                'date' => $day['date'],
+                'sent' => (string)$day['sent'],
+                'delivered' => (string)$day['delivered'],
+                'daily_cost' => (string)($day['daily_cost'] ?? 0),
+            ];
+        }
+
+        return [
+            'title' => 'Comprehensive Report',
+            'period' => $period,
+            'date_range' => $range,
+            'user' => $user,
+            'generated_at' => date('c'),
+            'summary' => $stats,
+            'data' => $rows,
+        ];
+    }
+
+    private function generateFinancialSummaryReport($user_id, $params = []) {
+        $period = isset($params['period']) ? $params['period'] : '30days';
+        $range = $this->getDateRange($period);
+        $financial = $this->getFinancialStats($user_id, $range);
+        $user = $this->getUserInfo($user_id);
+
+        // Monthly cost breakdown from logs
+        $end_date = $range['end'];
+        $start_date = $range['start'];
+        $query = "
+            SELECT DATE_FORMAT(sent_at, '%Y-%m') AS month, SUM(cost) AS total_cost, COUNT(*) AS messages
+            FROM sms_logs
+            WHERE user_id = :user_id AND DATE(sent_at) BETWEEN :start_date AND :end_date
+            GROUP BY DATE_FORMAT(sent_at, '%Y-%m')
+            ORDER BY month
+        ";
+        $stmt = $this->db->prepare($query);
+        $stmt->bindParam(':user_id', $user_id);
+        $stmt->bindParam(':start_date', $start_date);
+        $stmt->bindParam(':end_date', $end_date);
+        $stmt->execute();
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return [
+            'title' => 'Financial Summary',
+            'period' => $period,
+            'date_range' => $range,
+            'user' => $user,
+            'generated_at' => date('c'),
+            'summary' => $financial,
+            'data' => array_map(function($r){
+                return [
+                    'month' => $r['month'],
+                    'messages' => (string)$r['messages'],
+                    'total_cost' => (string)$r['total_cost'],
+                ];
+            }, $rows),
+        ];
+    }
+
+    private function generateCampaignAnalysisReport($user_id, $params = []) {
+        $period = isset($params['period']) ? $params['period'] : '30days';
+        $range = $this->getDateRange($period);
+        $top = $this->getTopContacts($user_id, $range, 50);
+        $user = $this->getUserInfo($user_id);
+
+        // Prepare exportable data
+        $rows = [];
+        foreach ($top as $c) {
+            $rows[] = [
+                'recipient' => $c['recipient'],
+                'messages' => (string)$c['message_count'],
+                'delivered' => (string)($c['delivered_count'] ?? 0),
+                'total_cost' => (string)($c['total_cost'] ?? 0),
+            ];
+        }
+
+        return [
+            'title' => 'Campaign Analysis',
+            'period' => $period,
+            'date_range' => $range,
+            'user' => $user,
+            'generated_at' => date('c'),
+            'summary' => [ 'top_contacts' => $top ],
+            'data' => $rows,
+        ];
+    }
+
+    private function generateContactEngagementReport($user_id, $params = []) {
+        $period = isset($params['period']) ? $params['period'] : '30days';
+        $range = $this->getDateRange($period);
+        $top = $this->getTopContacts($user_id, $range, 100);
+        $user = $this->getUserInfo($user_id);
+
+        // Engagement ratio = delivered / messages
+        $rows = [];
+        foreach ($top as $c) {
+            $messages = (int)$c['message_count'];
+            $delivered = (int)($c['delivered_count'] ?? 0);
+            $engagement = $messages > 0 ? round(($delivered / $messages) * 100, 2) : 0;
+            $rows[] = [
+                'recipient' => $c['recipient'],
+                'messages' => (string)$messages,
+                'delivered' => (string)$delivered,
+                'engagement_percent' => (string)$engagement,
+                'total_cost' => (string)($c['total_cost'] ?? 0),
+            ];
+        }
+
+        return [
+            'title' => 'Contact Engagement',
+            'period' => $period,
+            'date_range' => $range,
+            'user' => $user,
+            'generated_at' => date('c'),
+            'summary' => [ 'contacts' => count($rows) ],
+            'data' => $rows,
+        ];
+    }
     
     // Export report to various formats
     public function exportReport($report_data, $format = 'csv') {
@@ -548,6 +720,154 @@ class AnalyticsProcessor {
             'filename' => $filename,
             'content' => json_encode($report_data, JSON_PRETTY_PRINT),
             'mime_type' => 'application/json'
+        ];
+    }
+
+    // Basic HTML export as a PDF fallback (browser can "Save as PDF")
+    private function exportToPDF($report_data) {
+        $title = isset($report_data['title']) ? (string)$report_data['title'] : 'Report';
+        $rows = (isset($report_data['data']) && is_array($report_data['data'])) ? $report_data['data'] : [];
+        $user = isset($report_data['user']) && is_array($report_data['user']) ? $report_data['user'] : ['username' => '', 'email' => ''];
+        $range = isset($report_data['date_range']) && is_array($report_data['date_range']) ? $report_data['date_range'] : ['start' => '', 'end' => ''];
+        $generated = isset($report_data['generated_at']) ? (string)$report_data['generated_at'] : date('c');
+
+        // Build HTML content for PDF rendering
+        $safeTitle = htmlspecialchars($title);
+        $safeUser = htmlspecialchars($user['username'] ?? '');
+        $safeEmail = htmlspecialchars($user['email'] ?? '');
+        $safeStart = htmlspecialchars($range['start'] ?? '');
+        $safeEnd = htmlspecialchars($range['end'] ?? '');
+        $safeGenerated = htmlspecialchars($generated);
+        // Prepare summary metrics cards if available
+        $summary = isset($report_data['summary']) && is_array($report_data['summary']) ? $report_data['summary'] : [];
+        $cards = [];
+        if (isset($summary['sms']) && is_array($summary['sms'])) {
+            $s = $summary['sms'];
+            $cards[] = ['label' => 'Total Sent', 'value' => (string)($s['total_sent'] ?? 0)];
+            $cards[] = ['label' => 'Delivered', 'value' => (string)($s['delivered'] ?? 0)];
+            $cards[] = ['label' => 'Failed', 'value' => (string)($s['failed'] ?? 0)];
+            $cards[] = ['label' => 'Total Units', 'value' => (string)($s['total_units'] ?? 0)];
+            $cards[] = ['label' => 'Unique Recipients', 'value' => (string)($s['unique_recipients'] ?? 0)];
+        }
+        if (isset($summary['financial']) && is_array($summary['financial'])) {
+            $f = $summary['financial'];
+            $cards[] = ['label' => 'Total SMS Cost', 'value' => number_format((float)($f['total_sms_cost'] ?? 0), 2)];
+            $cards[] = ['label' => 'Cost per SMS', 'value' => number_format((float)($f['cost_per_sms'] ?? 0), 2)];
+            $cards[] = ['label' => 'Current Balance', 'value' => (string)($f['current_balance'] ?? 0)];
+        }
+
+        $html = '<html><head><meta charset="utf-8"><title>' . $safeTitle . '</title>' .
+                '<style>' .
+                'body{font-family:Arial,sans-serif;margin:24px;padding-bottom:56px;color:#111827}' .
+                'h1{margin:0 0 8px 0;text-align:center;font-size:22px}' .
+                'table{border-collapse:collapse;width:100%}' .
+                'th,td{border:1px solid #ddd;padding:8px}' .
+                'th{background:#f3f4f6;text-align:left}' .
+                '.meta{text-align:center;margin:6px 0 16px 0;font-size:12px;color:#374151}' .
+                '.meta div{margin:2px 0}' .
+                '.cards{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px 0}' .
+                '.card{flex:1 1 calc(33.333% - 8px);min-width:180px;box-sizing:border-box;border:1px solid #e5e7eb;border-radius:6px;padding:10px 12px;background:#fafafa}' .
+                '.card .label{font-size:12px;color:#6b7280;margin-bottom:4px}' .
+                '.card .value{font-size:16px;font-weight:bold;color:#111827}' .
+                '.footer{position:fixed;bottom:16px;left:0;right:0;text-align:center;font-size:11px;color:#6b7280}' .
+                '</style></head><body>' .
+                '<h1>' . $safeTitle . '</h1>' .
+                '<div class="meta">' .
+                    '<div><strong>User:</strong> ' . $safeUser . ' (' . $safeEmail . ')</div>' .
+                    '<div><strong>Date Range:</strong> ' . $safeStart . ' to ' . $safeEnd . '</div>' .
+                    '<div><strong>Generated:</strong> ' . $safeGenerated . '</div>' .
+                '</div>';
+        if (!empty($cards)) {
+            $html .= '<div class="cards">';
+            foreach ($cards as $c) {
+                $html .= '<div class="card"><div class="label">' . htmlspecialchars($c['label']) . '</div><div class="value">' . htmlspecialchars((string)$c['value']) . '</div></div>';
+            }
+            $html .= '</div>';
+        }
+        if (!empty($rows)) {
+            $headers = array_keys($rows[0]);
+            $html .= '<table><thead><tr>';
+            foreach ($headers as $h) { $html .= '<th>' . htmlspecialchars((string)$h) . '</th>'; }
+            $html .= '</tr></thead><tbody>';
+            foreach ($rows as $row) {
+                $html .= '<tr>';
+                foreach ($headers as $h) {
+                    $val = isset($row[$h]) ? (string)$row[$h] : '';
+                    $html .= '<td>' . htmlspecialchars($val) . '</td>';
+                }
+                $html .= '</tr>';
+            }
+            $html .= '</tbody></table>';
+        } else {
+            $html .= '<p>No data to export.</p>';
+        }
+        $html .= '<div class="footer">Powered by Tech265 Ltd.</div></body></html>';
+
+        // Render using Dompdf if available
+        if (class_exists('Dompdf\\Dompdf')) {
+            $dompdf = new \Dompdf\Dompdf();
+            $dompdf->loadHtml($html);
+            $dompdf->setPaper('A4', 'portrait');
+            $dompdf->render();
+            $pdf = $dompdf->output();
+            return [
+                'filename' => 'report_' . date('Y-m-d_H-i-s') . '.pdf',
+                'content' => $pdf,
+                'mime_type' => 'application/pdf'
+            ];
+        }
+
+        // Fallback to HTML export
+        return [
+            'filename' => 'report_' . date('Y-m-d_H-i-s') . '.html',
+            'content' => $html,
+            'mime_type' => 'text/html'
+        ];
+    }
+
+    // Excel fallback using CSV content with Excel-compatible mime type
+    private function exportToExcel($report_data) {
+        $rows = (isset($report_data['data']) && is_array($report_data['data'])) ? $report_data['data'] : [];
+        $headers = !empty($rows) ? array_keys($rows[0]) : [];
+
+        if (class_exists('PhpOffice\\PhpSpreadsheet\\Spreadsheet')) {
+            $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
+            // Write headers
+            $col = 1; // A=1
+            foreach ($headers as $h) {
+                $sheet->setCellValueByColumnAndRow($col, 1, (string)$h);
+                $col++;
+            }
+            // Write rows
+            $rowNum = 2;
+            foreach ($rows as $row) {
+                $col = 1;
+                foreach ($headers as $h) {
+                    $val = isset($row[$h]) ? (string)$row[$h] : '';
+                    $sheet->setCellValueByColumnAndRow($col, $rowNum, $val);
+                    $col++;
+                }
+                $rowNum++;
+            }
+            // Output to memory
+            $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+            ob_start();
+            $writer->save('php://output');
+            $xlsx = ob_get_clean();
+            return [
+                'filename' => 'report_' . date('Y-m-d_H-i-s') . '.xlsx',
+                'content' => $xlsx,
+                'mime_type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            ];
+        }
+
+        // Fallback to CSV for Excel compatibility
+        $csvExport = $this->exportToCSV($report_data);
+        return [
+            'filename' => 'report_' . date('Y-m-d_H-i-s') . '.xls',
+            'content' => $csvExport['content'],
+            'mime_type' => 'application/vnd.ms-excel'
         ];
     }
     
