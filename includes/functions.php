@@ -395,8 +395,8 @@ function fetchGatewayBalance($api_key) {
 }
 
 // OneKhusa: Fetch access token using stored credentials for the given environment
-function onekhusaGetAccessToken(PDO $pdo, $env = 'sandbox') {
-    $env = ($env === 'live') ? 'live' : 'sandbox';
+function onekhusaGetAccessToken(PDO $pdo, $env = 'live') {
+    if ($env !== 'sandbox' && $env !== 'live') $env = 'live';
     // Load credentials from config/config.php
     $conf = require __DIR__ . '/../config/config.php';
     $apiKey = trim((string)($conf['api_key'] ?? ''));

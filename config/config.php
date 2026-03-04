@@ -7,6 +7,8 @@ return [
 
     'organisation_id' => 'Y6HUE242BL1W',
     'merchant_account_number' => 73442152,
+    // webhook shared secret for verifying provider callbacks (set this to the value provided by OneKhusa)
+    'webhook_secret' => 's3XB0r22An3Dkgh4MU0TjeFa9xM-WgZ3L6-wquriXC78PB3soTk0ex1B30EcHwxUKAg',
 
     // token cache (file-based)
     'token_cache_file' => __DIR__ . '/token.json',

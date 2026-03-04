@@ -94,4 +94,12 @@ if (!empty($logo_path)) {
         </div>
     </nav>
     <?php include __DIR__ . '/../sidebar.php'; ?>
+    <!-- Global full-screen spinner (hidden by default) -->
+    <div id="globalSpinner" class="fixed inset-0 z-60 hidden items-center justify-center bg-black/40" aria-hidden="true" role="status" aria-live="polite">
+        <div class="bg-white/95 p-6 rounded-lg flex items-center gap-3 shadow-lg">
+            <svg class="animate-spin w-6 h-6 text-gray-700" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10" stroke-width="3" stroke-linecap="round" stroke-dasharray="60"/></svg>
+            <span class="text-gray-800">Processing, please wait…</span>
+        </div>
+    </div>
+
     <main class="container mx-auto mt-8 flex-grow md:pl-64">

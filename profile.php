@@ -12,12 +12,13 @@ $error = '';
 $success = '';
 
 // Fetch current user data
-$stmt = $pdo->prepare("SELECT username, email, password, api_key, sender_id, theme_color, custom_css, logo_path FROM users WHERE id = ?");
+$stmt = $pdo->prepare("SELECT username, email, password, api_key, sender_id, theme_color, custom_css, logo_path, provider_update_url FROM users WHERE id = ?");
 $stmt->execute([$user_id]);
 $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
 $api_key = $user['api_key'] ?? '';
 $sender_id = $user['sender_id'] ?? '';
+$provider_update_url = $user['provider_update_url'] ?? '';
 $username = $user['username'] ?? '';
 $email = $user['email'] ?? '';
 $theme_color = $user['theme_color'] ?: '#3B82F6';
@@ -28,9 +29,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['update_api'])) {
         $api_key = $_POST['api_key'] ?? '';
         $sender_id = $_POST['sender_id'] ?? '';
+        $provider_update_url = trim($_POST['provider_update_url'] ?? '');
+        // Ensure column exists before updating
+        try {
+            $col = $pdo->query("SHOW COLUMNS FROM users LIKE 'provider_update_url'");
+            if ($col && $col->rowCount() === 0) {
+                $pdo->exec("ALTER TABLE users ADD COLUMN provider_update_url TEXT NULL");
+            }
+        } catch (Throwable $e) {
+            // non-fatal: log and continue (update may still fail)
+            error_log('provider_update_url column check failed: ' . $e->getMessage());
+        }
         
-        $stmt = $pdo->prepare("UPDATE users SET api_key = ?, sender_id = ? WHERE id = ?");
-        if ($stmt->execute([$api_key, $sender_id, $user_id])) {
+        $stmt = $pdo->prepare("UPDATE users SET api_key = ?, sender_id = ?, provider_update_url = ? WHERE id = ?");
+        if ($stmt->execute([$api_key, $sender_id, $provider_update_url, $user_id])) {
             $success = 'API settings updated successfully.';
         } else {
             $error = 'Failed to update API settings.';
@@ -221,6 +233,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 <input type="text" id="sender_id" name="sender_id" placeholder="e.g. MYCOMPANY"
                                        value="<?php echo htmlspecialchars($sender_id ?? '', ENT_QUOTES, 'UTF-8'); ?>"
                                        class="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg font-bold text-gray-700 outline-none focus:bg-white transition-all">
+                            </div>
+                            <div class="col-span-full">
+                                <label for="provider_update_url" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Provider Update URL</label>
+                                <input type="url" id="provider_update_url" name="provider_update_url" placeholder="https://provider.example.com/update-balance"
+                                       value="<?php echo htmlspecialchars($provider_update_url ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                                       class="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none focus:bg-white transition-all">
+                                <p class="text-xs text-gray-400 mt-1">Optional: endpoint your provider exposes to update their balance when a top-up succeeds.</p>
                             </div>
                         </div>
                         <button type="submit" name="update_api" class="btn-primary-custom px-6 py-2.5 rounded-lg font-bold text-sm shadow-md">

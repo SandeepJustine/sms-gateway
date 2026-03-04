@@ -164,9 +164,9 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
             <p class="text-center text-sm font-semibold text-slate-500 uppercase tracking-widest mb-6">Trusted by 500+ Malawian Companies</p>
             <div class="flex flex-wrap justify-center gap-8 md:gap-16 opacity-60 grayscale hover:grayscale-0 transition-all duration-500">
-                 <div class="font-bold text-xl text-slate-400">FIN<span class="text-slate-600">CORP</span></div>
-                 <div class="font-bold text-xl text-slate-400">Health<span class="text-slate-600">Plus</span></div>
-                 <div class="font-bold text-xl text-slate-400">Retail<span class="text-slate-600">GO</span></div>
+                 <div class="font-bold text-xl text-slate-400">Fast<span class="text-slate-600">Kwacha</span></div>
+                 <div class="font-bold text-xl text-slate-400">Influencer<span class="text-slate-600">Malawi</span></div>
+                 <div class="font-bold text-xl text-slate-400">1X<span class="text-slate-600">BET</span></div>
                  <div class="font-bold text-xl text-slate-400">EDU<span class="text-slate-600">Connect</span></div>
                  <div class="font-bold text-xl text-slate-400">Logi<span class="text-slate-600">Track</span></div>
             </div>
@@ -310,8 +310,8 @@
                     </div>
                     <div class="mt-6 sm:mt-0 text-right">
                         <label class="text-sm font-semibold text-slate-500 uppercase tracking-wide">Estimated Cost</label>
-                        <div class="text-4xl font-bold text-brand-600 mt-1">$<span id="costDisplay">150.00</span></div>
-                        <div class="text-sm text-slate-500 mt-1"><span id="rateDisplay">0.0150</span> per SMS</div>
+                        <div class="text-4xl font-bold text-brand-600 mt-1">MWK<span id="costDisplay">150.00</span></div>
+                        <div class="text-sm text-slate-500 mt-1"><span id="rateDisplay">21.00</span> per SMS</div>
                     </div>
                 </div>
 
@@ -323,23 +323,23 @@
                     <div>
                         <div class="text-sm font-semibold text-slate-900">Starter</div>
                         <div class="text-xs text-slate-500">< 50k SMS</div>
-                        <div class="text-xs font-bold text-brand-600 mt-1">$0.015</div>
+                        <div class="text-xs font-bold text-brand-600 mt-1">MWK21.00</div>
                     </div>
                     <div>
                         <div class="text-sm font-semibold text-slate-900">Growth</div>
                         <div class="text-xs text-slate-500">50k - 200k</div>
-                        <div class="text-xs font-bold text-brand-600 mt-1">$0.012</div>
+                        <div class="text-xs font-bold text-brand-600 mt-1">MWK20.00</div>
                     </div>
                     <div>
                         <div class="text-sm font-semibold text-slate-900">Scale</div>
                         <div class="text-xs text-slate-500">200k+</div>
-                        <div class="text-xs font-bold text-brand-600 mt-1">$0.010</div>
+                        <div class="text-xs font-bold text-brand-600 mt-1">MWK18.00</div>
                     </div>
                 </div>
 
                 <div class="mt-8 text-center">
                     <a href="register.php" class="inline-block bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 px-8 rounded-lg shadow-lg shadow-brand-500/30 transition transform hover:-translate-y-1">
-                        Start for $<span id="btnCost">150</span>
+                        Start for MWK<span id="btnCost">150</span>
                     </a>
                 </div>
             </div>
@@ -434,9 +434,10 @@
     <script>
         // --- 1. Pricing Logic ---
         function updatePricing(val) {
-            let rate = 0.015; // Base rate
-            if (val >= 50000) rate = 0.012;
-            if (val >= 200000) rate = 0.010;
+            let rate = 21.00; // Base rate
+            if (val >= 50000) rate = 20.00;
+            if (val >= 200000) rate = 18.001;
+            if (val >= 500000) rate = 16.00;
 
             let total = (val * rate).toFixed(2);
             
