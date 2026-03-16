@@ -31,6 +31,9 @@ if (!empty($logo_path)) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bulk SMS Application</title>
     <link rel="icon" href="<?php echo $favicon_href; ?>" sizes="any">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         :root {
@@ -59,7 +62,7 @@ if (!empty($logo_path)) {
         <?php echo $custom_css; ?>
     </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col bg-grey-50">
     <nav class="bg-custom-primary p-3 sm:p-4 text-white sticky top-0 z-50">
         <div class="container mx-auto flex flex-wrap justify-between items-center gap-2">
             <div class="flex items-center gap-2 sm:gap-3 min-w-0">

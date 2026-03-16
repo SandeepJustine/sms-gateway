@@ -34,7 +34,7 @@ $raw = file_get_contents('php://input');
 $data = json_decode($raw, true);
 $amount = isset($data['amount']) ? (float)$data['amount'] : 0;
 $qty = isset($data['sms_quantity']) ? (int)$data['sms_quantity'] : null;
-$env = isset($data['environment']) ? trim((string)$data['environment']) : 'sandbox';
+$env = isset($data['environment']) ? trim((string)$data['environment']) : 'live';
 $reference = isset($data['referenceNumber']) ? trim((string)$data['referenceNumber']) : '';
 $description = isset($data['description']) ? trim((string)$data['description']) : '';
 $method = isset($data['payment_method']) ? trim((string)$data['payment_method']) : 'mobile';
@@ -80,7 +80,7 @@ try {
         exit;
     }
 
-    $base = ($env === 'live') ? 'https://api.onekhusa.com/v1' : 'https://api.onekhusa.com/sandbox/v1';
+    $base = ($env === 'live') ? 'https://api.onekhusa.com/live/v1' : 'https://api.onekhusa.com/sandbox/v1';
     $url = $base . '/collections/requestToPay/initiate';
 
     $idempotency = generate_uuid_v4();
@@ -172,7 +172,7 @@ try {
 
         $pr = $pdo->prepare('INSERT INTO payment_requests (user_id, environment, reference_number, idempotency_key, amount, sms_quantity, method, timed_account_number, expiry_date, provider_response, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $pr->execute([
-            $_SESSION['user_id'], ($env === 'live' ? 'live' : 'sandbox'), $reference, $idempotency, (float)$amount, $qty, 'mobile', $tan, $expiry, json_encode($dataResp), 'initiated'
+            $_SESSION['user_id'], $env, $reference, $idempotency, (float)$amount, $qty, 'mobile', $tan, $expiry, json_encode($dataResp), 'initiated'
         ]);
 
         // Record pending credit in balance_history

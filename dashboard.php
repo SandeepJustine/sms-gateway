@@ -153,11 +153,11 @@ $unique = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
                                 <h3 class="text-xl font-bold mb-3">Account Balance</h3>
                                 <div class="grid grid-cols-1 gap-4">
                                     <div>
-                                        <p class="text-3xl font-bold text-custom-primary"><?php echo number_format((float)$balance, 0); ?></p>
+                                        <p id="smsBalanceValue" class="text-3xl font-bold text-custom-primary"><?php echo number_format((float)$balance, 0); ?></p>
                                         <p class="text-gray-600">SMS remaining</p>
                                     </div>
                                     <div class="flex justify-end">
-                                        <button id="topUpBtn" class="btn-primary text-white px-5 py-2 rounded-lg shadow-lg shadow-indigo-200 hover:-translate-y-0.5 transition w-full sm:w-auto">Request Top-Up</button>
+                                        <button id="topUpBtn" type="button" class="btn-primary text-white px-5 py-2 rounded-lg shadow-lg shadow-indigo-200 hover:-translate-y-0.5 transition w-full sm:w-auto">Request Top-Up</button>
                                     </div>
                                 </div>
                             </div>
@@ -322,6 +322,7 @@ document.addEventListener('DOMContentLoaded', function() {
   const modalClose = document.getElementById('topUpClose');
   const modalForm = document.getElementById('topUpForm');
   const qtyInput = document.getElementById('topUpQuantity');
+    const phoneInput = document.getElementById('topUpPhone');
   const unitPriceEl = document.getElementById('topUpUnitPrice');
   const totalCostEl = document.getElementById('topUpTotalCost');
   const receiveUnitsEl = document.getElementById('topUpReceiveUnits');
@@ -340,11 +341,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const checkStatusBtn = document.getElementById('topUpCheckStatus');
     const backToEditBtn = document.getElementById('topUpBackToEdit');
   const RATE = <?php echo (float)DEFAULT_SMS_RATE; ?>;
+    console.log('TopUp init:', { topUpBtn, modal, modalBackdrop });
   // Global handler: Check Status Now reading from instruction panel dataset
   function checkStatusNow(){
       if (!instructionPanel) return;
     const ref = instructionPanel?.dataset?.reference || '';
-    const env = instructionPanel?.dataset?.environment || 'sandbox';
+    const env = instructionPanel?.dataset?.environment || 'live';
       const qty = parseInt(instructionPanel?.dataset?.qty || '0', 10) || 0;
       const amount = parseFloat(instructionPanel?.dataset?.amount || '0') || 0;
       if (!ref) {
@@ -353,7 +355,7 @@ document.addEventListener('DOMContentLoaded', function() {
       }
       checkStatusBtn && (checkStatusBtn.disabled = true);
       statusTextEl && (statusTextEl.textContent = 'Checking payment status…');
-      fetch('api/onekhusa_check_transaction.php', {
+      fetch('api/paychangu_check_transaction.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ reference: ref, environment: env, sms_quantity: qty, amount: amount })
@@ -378,9 +380,14 @@ document.addEventListener('DOMContentLoaded', function() {
   checkStatusBtn && (checkStatusBtn.onclick = checkStatusNow);
 
   function openTopUp(){
-      if (!modal || !modalBackdrop) return;
-      modal.classList.remove('hidden');
-      modalBackdrop.classList.remove('hidden');
+      try {
+          if (!modal || !modalBackdrop) { console.log('openTopUp: missing modal/backdrop', { modal, modalBackdrop }); return; }
+          modal.classList.remove('hidden');
+          modalBackdrop.classList.remove('hidden');
+          // Fallback: ensure inline styles make the modal visible if CSS utility classes fail
+          try { modal.style.display = 'flex'; modal.style.visibility = 'visible'; } catch(e){}
+          try { modalBackdrop.style.display = 'block'; modalBackdrop.style.visibility = 'visible'; } catch(e){}
+      } catch (err) { console.error('openTopUp error', err); }
       // Initialize display values
       unitPriceEl && (unitPriceEl.textContent = RATE.toFixed(2));
       // Reset visibility for setup sections
@@ -394,17 +401,22 @@ document.addEventListener('DOMContentLoaded', function() {
       if (!modal || !modalBackdrop) return;
       modal.classList.add('hidden');
       modalBackdrop.classList.add('hidden');
+      // Fallback: hide inline styles
+      try { modal.style.display = 'none'; modal.style.visibility = 'hidden'; } catch(e){}
+      try { modalBackdrop.style.display = 'none'; modalBackdrop.style.visibility = 'hidden'; } catch(e){}
   }
 
   function updateTopUpEstimates(){
       const qty = parseInt(qtyInput?.value || '0', 10) || 0;
       const amount = qty * RATE;
-      totalCostEl && (totalCostEl.textContent = amount > 0 ? amount.toFixed(2) : '—');
+      totalCostEl && (totalCostEl.textContent = amount > 0 ? `MWK ${amount.toFixed(2)}` : '—');
       receiveUnitsEl && (receiveUnitsEl.textContent = `${qty > 0 ? qty : '—'} SMS`);
       // Connectors are shown as icons; no dynamic select population needed.
   }
 
-  topUpBtn && topUpBtn.addEventListener('click', openTopUp);
+    if (topUpBtn) {
+        topUpBtn.addEventListener('click', function(e){ console.log('topUpBtn clicked', e); openTopUp(); });
+    } else { console.log('topUpBtn not found at init'); }
   modalClose && modalClose.addEventListener('click', closeTopUp);
   modalBackdrop && modalBackdrop.addEventListener('click', closeTopUp);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTopUp(); });
@@ -425,6 +437,41 @@ document.addEventListener('DOMContentLoaded', function() {
   }
   initMethodToggles();
 
+  // Fetch PayChangu operators and map to top-up connector icons
+  function fetchAndMapPaychanguOperators(){
+      fetch('api/paychangu_get_mobile_money.php')
+      .then(r => r.json())
+      .then(data => {
+          if (!data.success || !Array.isArray(data.operators)) return;
+          const ops = data.operators;
+          // Build lookup by common keys
+          const lookup = {};
+          ops.forEach(o => {
+              const short = (o.short_code || '').toString().toLowerCase();
+              const ref = (o.ref_id || o.id || o.short_code || '').toString();
+              const name = (o.name || '').toString().toLowerCase();
+              if (short) lookup[short] = ref;
+              if (name) lookup[name] = ref;
+              // also map common tokens
+              if (name.includes('airtel')) lookup['airtel'] = ref;
+              if (name.includes('tnm') || name.includes('mpamba') || name.includes('m-pamba')) lookup['tnm'] = ref;
+          });
+
+          // Map to icons in modal
+          document.querySelectorAll('#topUpConnectorIcons .connector-icon').forEach(btn => {
+              const key = (btn.dataset.connector || '').toString().toLowerCase();
+              if (lookup[key]) {
+                  btn.dataset.operatorRef = lookup[key];
+              } else if (lookup[key.replace(/[^a-z0-9]/g,'')]) {
+                  btn.dataset.operatorRef = lookup[key.replace(/[^a-z0-9]/g,'')];
+              }
+          });
+      })
+      .catch(() => {});
+  }
+  // Run mapping once on load so modal icons are ready
+  fetchAndMapPaychanguOperators();
+
   // Show receipt download button for the current instruction panel
   function showReceiptAvailable(ref){
       const btn = document.getElementById('topUpDownloadReceipt');
@@ -441,7 +488,8 @@ document.addEventListener('DOMContentLoaded', function() {
   // Open EventSource to receive real-time payment events (webhook-driven)
   if (window.EventSource) {
       try {
-          const es = new EventSource('api/onekhusa_events.php');
+          // PayChangu webhook events are not currently proxied via EventSource; try PayChangu events proxy if present
+          const es = new EventSource('api/paychangu_events.php');
           es.addEventListener('payment', function(evt){
               try {
                   const d = JSON.parse(evt.data);
@@ -461,10 +509,24 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   modalForm && modalForm.addEventListener('submit', function(e){
-      e.preventDefault();
-      const qty = parseInt(qtyInput?.value || '0', 10) || 0;
+            e.preventDefault();
+            console && console.log && console.log('topUpForm submit handler fired');
+                const qty = parseInt(qtyInput?.value || '0', 10) || 0;
+                const phone = (phoneInput?.value || '').toString().trim();
       if (!qty || qty <= 0) {
           alert('Please enter a valid SMS quantity.');
+          return;
+      }
+      // validate operator selection
+      const selectedOperatorRef = connectorSelect?.value || '';
+      if (!selectedOperatorRef) {
+          alert('Please select a payment operator.');
+          return;
+      }
+      // basic phone validation: digits only and at least 7 chars
+      const phoneDigits = (phone || '').replace(/\D+/g,'');
+      if (!phoneDigits || phoneDigits.length < 7) {
+          alert('Please enter a valid phone number');
           return;
       }
       // Show loader and hide connector/env while initiating
@@ -479,50 +541,40 @@ document.addEventListener('DOMContentLoaded', function() {
     if (topUpCancelBtn) { topUpCancelBtn.disabled = true; topUpCancelBtn.setAttribute('aria-busy','true'); }
       // hide environment/connectors during the initiation
       connectorSection && connectorSection.classList.add('hidden');
-    const amount = qty * RATE;
-    const env = 'sandbox';
-      const connector = connectorSelect?.value || '';
-      // Fetch access token first, then initiate payment and persist token
-      fetch('api/onekhusa_get_access_token.php?env=' + encodeURIComponent(env))
-      .then(r => r.json())
-      .then(tok => {
-          if (!tok.success || !tok.access_token) {
-              if (topUpLoader) topUpLoader.classList.add('hidden');
-              if (globalSpinner) { globalSpinner.classList.add('hidden'); globalSpinner.setAttribute('aria-hidden','true'); }
-              if (topUpSubmitBtn) { topUpSubmitBtn.disabled = false; topUpSubmitBtn.removeAttribute('aria-busy'); }
-              if (topUpCancelBtn) { topUpCancelBtn.disabled = false; topUpCancelBtn.removeAttribute('aria-busy'); }
-              // show connector section again so user can retry
-              connectorSection && connectorSection.classList.remove('hidden');
-              alert('Failed to get access token: ' + (tok.message || 'Unknown error'));
-              return;
-          }
-          const accessToken = tok.access_token;
-          return fetch('api/onekhusa_initiate_payment.php', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ amount: amount, sms_quantity: qty, environment: env, description: `SMS Top-up: ${qty} units`, payment_method: 'mobile', meta: { connector: connector }, access_token: accessToken })
-          })
-          .then(r => r.json())
-          .then(data => ({ data, accessToken }));
-      })
-      .then(result => {
-          if (!result) return; // token failure already handled
-          const { data, accessToken } = result;
-          if (data.success) {
-              const ref = data.reference;
-              const tan = data.timed_account_number;
-              const exp = data.expiry_date || '';
-              const expMins = data.expiry_in_minutes || 15;
-              // Populate instruction panel and keep modal open
-              instructionPanel && instructionPanel.classList.remove('hidden');
-              // Store details for global handler
-              if (instructionPanel) {
-                  instructionPanel.dataset.reference = ref || '';
-                  instructionPanel.dataset.environment = env || 'sandbox';
-                  instructionPanel.dataset.qty = String(qty);
-                  instructionPanel.dataset.amount = String(amount);
-                  instructionPanel.dataset.access_token = accessToken || '';
-              }
+                const amount = qty * RATE;
+        const env = 'live';
+            const connector = connectorSelect?.value || '';
+            const phoneVal = phone;
+    // Initiate PayChangu payment directly (no token fetch required here)
+        (function(){
+        const operatorRef = connectorSelect?.value || '';
+        const operatorLabel = (document.querySelector('#topUpConnectorIcons .connector-icon.ring') || {}).title || (document.querySelector('#topUpSelectedOperator')?.textContent || '');
+        fetch('api/paychangu_initiate_payment.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mobile_money_operator_ref_id: operatorRef, amount: amount, sms_quantity: qty, currency: 'MWK', phone: phoneVal || '', reference_id: '', metadata: { connector: connector } })
+        })
+        .then(r => r.json())
+        .then(data => ({ data }))
+        .then(result => {
+            if (!result) return;
+            const { data } = result;
+            if (data.success) {
+                // Use provider reference (charge_id/ref_id) returned by our endpoint
+                const ref = data.reference || (data.data && (data.data.charge_id || data.data.ref_id || data.data.ref)) || '';
+                const providerData = data.data || {};
+                const tan = ref || '';
+                const exp = providerData.expired_at || providerData.completed_at || '';
+                const expMins = providerData.expiryInMinutes || 15;
+                // Populate instruction panel and keep modal open
+                instructionPanel && instructionPanel.classList.remove('hidden');
+                // Store details for global handler
+                if (instructionPanel) {
+                    instructionPanel.dataset.reference = ref || '';
+                    instructionPanel.dataset.environment = 'paychangu';
+                    instructionPanel.dataset.qty = String(qty);
+                    instructionPanel.dataset.amount = String(amount);
+                }
               // Hide setup sections for responsiveness
               qtySection && qtySection.classList.add('hidden');
               summaryGrid && summaryGrid.classList.add('hidden');
@@ -533,9 +585,12 @@ document.addEventListener('DOMContentLoaded', function() {
               document.querySelectorAll('#topUpMethods .method-amount').forEach(el => {
                   try { el.textContent = `MWK ${amount.toFixed(2)}`; } catch(e) { /* ignore */ }
               });
+              // operator value
+              const opValEl = document.getElementById('topUpOperatorValue');
+              if (opValEl) opValEl.textContent = operatorLabel || (connectorSelect?.value || '');
               const guidance = `Pay MWK ${amount.toFixed(2)} using your preferred bank or mobile money platform and enter TAN: ${tan || '—'} within ${expMins} minutes.`;
               instructionText && (instructionText.textContent = guidance);
-              // Start countdown
+                                // Start countdown
               let remainingMs = 0;
               if (exp) {
                   const target = new Date(exp).getTime();
@@ -544,7 +599,7 @@ document.addEventListener('DOMContentLoaded', function() {
               } else {
                   remainingMs = expMins * 60 * 1000;
               }
-              const updateCountdown = () => {
+                                const updateCountdown = () => {
                   const mins = Math.floor(remainingMs / 60000);
                   const secs = Math.floor((remainingMs % 60000) / 1000);
                   const fmt = `${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
@@ -564,20 +619,20 @@ document.addEventListener('DOMContentLoaded', function() {
               // Polling
               let attempts = 0;
               const maxAttempts = 20;
-              const intervalMs = 6000;
+                      const intervalMs = 6000;
               const poll = setInterval(() => {
                   attempts++;
-                  fetch('api/onekhusa_check_transaction.php', {
+                  fetch('api/paychangu_check_transaction.php', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ reference: ref, environment: env, sms_quantity: qty, amount: amount, access_token: instructionPanel?.dataset?.access_token || '' })
+                              body: JSON.stringify({ reference: ref, sms_quantity: qty, amount: amount })
                   })
                   .then(r => r.json())
                   .then(resp => {
-                      if (resp.success) {
-                          clearInterval(poll);
-                          statusTextEl && (statusTextEl.textContent = 'Payment confirmed. You can download your receipt.');
-                          showReceiptAvailable(ref);
+                              if (resp.success) {
+                                  clearInterval(poll);
+                                  statusTextEl && (statusTextEl.textContent = 'Payment confirmed. You can download your receipt.');
+                                  showReceiptAvailable(ref, resp);
                       } else if (attempts >= maxAttempts) {
                           clearInterval(poll);
                           statusTextEl && (statusTextEl.textContent = 'Payment not confirmed yet. You can retry later.');
@@ -589,10 +644,10 @@ document.addEventListener('DOMContentLoaded', function() {
               }, intervalMs);
               // Manual check now
               checkStatusBtn && (checkStatusBtn.onclick = () => {
-                  fetch('api/onekhusa_check_transaction.php', {
+                  fetch('api/paychangu_check_transaction.php', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ reference: ref, environment: env, sms_quantity: qty, amount: amount, access_token: instructionPanel?.dataset?.access_token || '' })
+                      body: JSON.stringify({ reference: ref, sms_quantity: qty, amount: amount })
                   })
                   .then(r => r.json())
                   .then(resp => {
@@ -643,6 +698,21 @@ document.addEventListener('DOMContentLoaded', function() {
           alert('Network error initiating payment.');
       });
   });
+  // Backup: ensure the Initiate button triggers the same submit flow
+  const topUpSubmitBtn = document.getElementById('topUpSubmitBtn');
+  if (topUpSubmitBtn && modalForm) {
+      topUpSubmitBtn.addEventListener('click', function(evt){
+          try {
+              evt && evt.preventDefault && evt.preventDefault();
+              // prefer requestSubmit when available so the form's submit event fires
+              if (typeof modalForm.requestSubmit === 'function') {
+                  modalForm.requestSubmit();
+              } else {
+                  modalForm.dispatchEvent(new Event('submit', { cancelable: true }));
+              }
+          } catch (err) { console && console.error && console.error('Submit button backup handler error', err); }
+      });
+  }
 });
 </script>
 
@@ -758,13 +828,20 @@ document.addEventListener('DOMContentLoaded', function(){
     <div class="bg-white/80 backdrop-blur-lg rounded-2xl border border-white/20 shadow-2xl w-full max-w-md max-h-[80vh] overflow-y-auto">
         <div class="flex items-center justify-between p-4 border-b">
             <h3 class="text-lg font-semibold">SMS Top-Up</h3>
-            <button id="topUpClose" class="text-gray-500 hover:text-gray-700" aria-label="Close">✕</button>
+            <button id="topUpClose" type="button" class="text-gray-500 hover:text-gray-700" aria-label="Close">✕</button>
         </div>
         <form id="topUpForm" class="p-4 space-y-4">
-            <div id="topUpQuantitySection">
-                <label for="topUpQuantity" class="block text-sm text-gray-700 mb-1">Number of SMS</label>
-                <input type="number" step="1" min="1" id="topUpQuantity" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent" placeholder="e.g. 100" required>
-                <p class="text-xs text-gray-500 mt-2">Unit price: <span id="topUpUnitPrice" class="font-semibold text-custom-primary"></span></p>
+            <div id="topUpQuantitySection" class="space-y-3">
+                <div>
+                    <label for="topUpQuantity" class="block text-sm text-gray-700 mb-1">Number of SMS</label>
+                    <input type="number" step="1" min="1" id="topUpQuantity" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent" placeholder="e.g. 500" required>
+                    <p class="text-xs text-gray-500 mt-1">Unit price: <span id="topUpUnitPrice" class="font-semibold text-custom-primary"></span></p>
+                </div>
+                <div>
+                    <label for="topUpPhone" class="block text-sm text-gray-700 mb-1">Payer phone number</label>
+                    <input type="tel" id="topUpPhone" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent" placeholder="e.g. 265881234567" pattern="[0-9+\- ]*" required>
+                    <p class="text-xs text-gray-500 mt-1">Used by the mobile money operator to request payment.</p>
+                </div>
             </div>
             <div id="topUpSummaryGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="p-3 rounded-xl bg-gray-50 border border-slate-200">
@@ -777,27 +854,28 @@ document.addEventListener('DOMContentLoaded', function(){
                 </div>
             </div>
             <div id="topUpConnectorSection" class="border-t pt-4">
-                <p class="text-sm font-semibold mb-2">Choose Payment Method</p>
-                <p class="text-xs text-gray-500 mb-2">Tap to select a payment method.</p>
-                <div id="topUpConnectorIcons" class="flex items-center gap-3">
-                    <button type="button" class="connector-icon p-2 rounded-full hover:bg-gray-100" data-connector="airtel" title="Airtel Money">
+                <p class="text-sm font-semibold mb-2">Choose Payment Operator</p>
+                <p class="text-xs text-gray-500 mb-2">Select one operator to proceed.</p>
+                <div id="topUpConnectorIcons" class="flex flex-wrap items-center gap-3">
+                    <button type="button" class="connector-icon p-2 rounded-full hover:bg-gray-100 border border-transparent" data-connector="airtel" title="Airtel Money">
                         <img src="assets/uploads/airtel.jpeg" alt="Airtel" class="h-10 w-10 rounded-full object-contain">
                     </button>
-                    <button type="button" class="connector-icon p-2 rounded-full hover:bg-gray-100" data-connector="tnm" title="TNM Mpamba">
+                    <button type="button" class="connector-icon p-2 rounded-full hover:bg-gray-100 border border-transparent" data-connector="tnm" title="TNM Mpamba">
                         <img src="assets/uploads/tnm.webp" alt="TNM" class="h-10 w-10 rounded-full object-contain">
                     </button>
-                    <button type="button" class="connector-icon p-2 rounded-full hover:bg-gray-100" data-connector="nb" title="National Bank">
+                    <button type="button" class="connector-icon p-2 rounded-full hover:bg-gray-100 border border-transparent" data-connector="nb" title="National Bank">
                         <img src="assets/uploads/nb.jpeg" alt="NB" class="h-10 w-10 rounded-full object-contain">
                     </button>
-                    <button type="button" class="connector-icon p-2 rounded-full hover:bg-gray-100" data-connector="nbs" title="NBS">
+                    <button type="button" class="connector-icon p-2 rounded-full hover:bg-gray-100 border border-transparent" data-connector="nbs" title="NBS">
                         <img src="assets/uploads/nbs.jpeg" alt="NBS" class="h-10 w-10 rounded-full object-contain">
                     </button>
-                    <button type="button" class="connector-icon p-2 rounded-full hover:bg-gray-100" data-connector="fdh" title="FDH">
+                    <button type="button" class="connector-icon p-2 rounded-full hover:bg-gray-100 border border-transparent" data-connector="fdh" title="FDH">
                         <img src="assets/uploads/fdh.svg" alt="FDH" class="h-10 w-10 object-contain">
                     </button>
                 </div>
                 <input type="hidden" id="connectorSelect" value="">
-                <p class="text-xs text-gray-500 mt-2">We'll use the estimated total cost as the payment amount.</p>
+                <p class="text-xs text-gray-500 mt-2">Amount will match the estimated total cost.</p>
+                <p id="topUpSelectedOperator" class="text-xs text-indigo-700 mt-1 hidden"></p>
             </div>
             <script>
                 (function(){
@@ -808,7 +886,11 @@ document.addEventListener('DOMContentLoaded', function(){
                         b.addEventListener('click', ()=>{
                             clear();
                             b.classList.add('ring','ring-2','ring-indigo-400','bg-indigo-50');
-                            if (hidden) hidden.value = b.dataset.connector || '';
+                            // prefer operatorRef (mapped from PayChangu) but fall back to connector short key
+                            if (hidden) hidden.value = b.dataset.operatorRef || b.dataset.connector || '';
+                            // show selected operator label
+                            const sel = document.getElementById('topUpSelectedOperator');
+                            if (sel) { sel.textContent = b.title || b.dataset.connector || ''; sel.classList.remove('hidden'); }
                         });
                     });
                 })();
@@ -817,162 +899,30 @@ document.addEventListener('DOMContentLoaded', function(){
             
             <!-- Instruction Panel (shown after initiation) -->
             <div id="topUpInstructionPanel" class="mt-4 hidden">
-                <div class="mb-3 p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-between">
-                    <div>
-                        <p class="text-sm font-semibold text-slate-700">Use this Account Number to Pay</p>
-                        <p id="topUpTanValue" class="text-2xl font-bold text-custom-primary mt-1">—</p>
-                        <p id="topUpAmountValue" class="text-xs text-gray-500 mt-1">—</p>
-                        <p id="topUpExpiryCountdownTop" class="text-sm text-gray-500 mt-2">Expires in: —</p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <button id="topUpCopyTan" type="button" class="px-3 py-2 bg-indigo-600 text-white rounded-lg text-sm">Copy #</button>
-                    </div>
-                </div>
-                <div class="p-3 rounded-xl bg-yellow-50 border border-yellow-200">
-                    <p class="text-sm font-semibold mb-2">⚠️ Leave this page to pay</p>
-                    <ol class="text-sm text-yellow-900 list-decimal list-inside space-y-1">
-                        <li>Keep this page open</li>
-                        <li>Click your payment method below for instructions</li>
-                        <li>Use dial pad or mobile app to send payment</li>
-                        <li>Return here - page updates automatically</li>
-                    </ol>
-                    <p class="text-xs text-gray-500 mt-2">Secured by OneKhusa</p>
-                </div>
-                <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 mt-3">
-                    <p class="text-sm font-semibold mb-2">Use this Account Number to Pay</p>
-                    <p id="topUpInstructionText" class="text-sm text-gray-800"></p>
-                </div>
-                <!-- Accepted payment methods with expandable instructions -->
-                <div id="topUpMethods" class="mt-3">
-                    <p class="text-sm font-semibold mb-2">Accepted payment methods</p>
-                    <ul class="space-y-2">
-                        <li class="payment-method p-3 rounded-xl bg-white border border-slate-200 flex items-start gap-3">
-                            <img src="assets/uploads/airtel.jpeg" alt="Airtel Money" class="h-10 w-10 object-contain">
-                            <div class="flex-1">
-                                <div class="flex items-center justify-between">
-                                    <div class="font-semibold">Airtel Money</div>
-                                    <button type="button" class="method-toggle px-2 py-1 text-xs bg-gray-100 rounded">How to pay</button>
-                                </div>
-                                <div class="method-instr text-sm text-gray-700 mt-2 hidden">
-                                    <p class="text-xs text-gray-600">You can complete this via USSD or the Airtel Money mobile app.</p>
-                                    <ol class="list-decimal list-inside space-y-1 text-xs mt-2">
-                                        <li>Dial <strong>*211#</strong> on your Airtel line.</li>
-                                        <li>Select "Send Money" from the menu.</li>
-                                        <li>Select "OneKhusa" as the beneficiary.</li>
-                                        <li>For Reference number, enter the Account Number shown above.</li>
-                                        <li>Enter the exact amount shown in this modal: <span class="method-amount">MWK —</span>.</li>
-                                        <li>Enter your PIN to confirm the payment.</li>
-                                        <li>Return to this page — the status will update automatically and you can download your receipt.</li>
-                                    </ol>
-                                </div>
-                            </div>
-                        </li>
-                        <li class="payment-method p-3 rounded-xl bg-white border border-slate-200 flex items-start gap-3">
-                            <img src="assets/uploads/tnm.webp" alt="TNM Mpamba" class="h-10 w-10 object-contain">
-                            <div class="flex-1">
-                                <div class="flex items-center justify-between">
-                                    <div class="font-semibold">TNM Mpamba</div>
-                                    <button type="button" class="method-toggle px-2 py-1 text-xs bg-gray-100 rounded">How to pay</button>
-                                </div>
-                                <div class="method-instr text-sm text-gray-700 mt-2 hidden">
-                                    <p class="text-xs text-gray-600">You can complete this via USSD or the TNM Smart mobile app.</p>
-                                    <ol class="list-decimal list-inside space-y-1 text-xs mt-2">
-                                        <li>Dial <strong>*444#</strong> on your TNM line or open the TNM Smart app.</li>
-                                        <li>Select "Send Money" from the menu.</li>
-                                        <li>Select "OneKhusa" as the beneficiary.</li>
-                                        <li>Enter the Account Number shown above as the reference.</li>
-                                        <li>Enter the exact amount shown in this modal: <span class="method-amount">MWK —</span>.</li>
-                                        <li>Enter your Mpamba PIN to confirm.</li>
-                                </div>
-                            </div>
-                        </li>
-                        <li class="payment-method p-3 rounded-xl bg-white border border-slate-200 flex items-start gap-3">
-                            <img src="assets/uploads/nb.jpeg" alt="National Bank" class="h-10 w-10 object-contain">
-                            <div class="flex-1">
-                                <div class="flex items-center justify-between">
-                                    <div class="font-semibold">NB</div>
-                                    <button type="button" class="method-toggle px-2 py-1 text-xs bg-gray-100 rounded">How to pay</button>
-                                </div>
-                                <div class="method-instr text-sm text-gray-700 mt-2 hidden">
-                                    <p class="text-xs text-gray-600">Use NB mobile banking or USSD (M0626) to send payment.</p>
-                                    <ol class="list-decimal list-inside space-y-1 text-xs mt-2">
-                                        <li>Dial <strong>*626#</strong> on your NB line.</li>
-                                        <li>Select "Send Money" then choose "Other Banks".</li>
-                                        <li>Choose "Instant Funds Transfer to OneKhusa" (merchant/beneficiary).</li>
-                                        <li>Enter the Account Number shown above as the reference.</li>
-                                        <li>Enter the exact amount shown in this modal: <span class="method-amount">MWK —</span>.</li>
-                                        <li>Complete any confirmation prompts as required.</li>
-                                        <li>Return to this page — the page will automatically update and you can download your receipt.</li>
-                                    </ol>
-                                    <p class="text-xs text-gray-500 mt-2">This needs to listen to webhook status and we need to implement that.</p>
-                                </div>
-                            </div>
-                        </li>
-                        <li class="payment-method p-3 rounded-xl bg-white border border-slate-200 flex items-start gap-3">
-                            <img src="assets/uploads/nbs.jpeg" alt="NBS Bank" class="h-10 w-10 object-contain">
-                            <div class="flex-1">
-                                <div class="flex items-center justify-between">
-                                    <div class="font-semibold">NBS</div>
-                                    <button type="button" class="method-toggle px-2 py-1 text-xs bg-gray-100 rounded">How to pay</button>
-                                </div>
-                                <div class="method-instr text-sm text-gray-700 mt-2 hidden">
-                                    <p class="text-xs text-gray-600">You can do this via EazyMobile USSD or app.</p>
-                                    <ol class="list-decimal list-inside space-y-1 text-xs mt-2">
-                                        <li>Dial <strong>*322#</strong>.</li>
-                                        <li>Select "EazyMobile" from the menu.</li>
-                                        <li>Select "Funds Transfers".</li>
-                                        <li>Select "To Other Banks" then "Instant Bank Transfer".</li>
-                                        <li>Select "N" to find "OneKhusa" as the beneficiary.</li>
-                                        <li>Enter the Account Number shown above as the reference.</li>
-                                        <li>Enter the exact amount shown in this modal: <span class="method-amount">MWK —</span>.</li>
-                                        <li>Complete any confirmation prompts; then return to this page — it will update automatically and you can download your receipt.</li>
-                                    </ol>
-                                </div>
-                            </div>
-                        </li>
-                        <li class="payment-method p-3 rounded-xl bg-white border border-slate-200 flex items-start gap-3">
-                            <img src="assets/uploads/fdh.svg" alt="FDH Bank" class="h-10 w-10 object-contain">
-                            <div class="flex-1">
-                                <div class="flex items-center justify-between">
-                                    <div class="font-semibold">FDH</div>
-                                    <button type="button" class="method-toggle px-2 py-1 text-xs bg-gray-100 rounded">How to pay</button>
-                                </div>
-                                <div class="method-instr text-sm text-gray-700 mt-2 hidden">
-                                    <ol class="list-decimal list-inside space-y-1 text-xs">
-                                        <li>Use FDH mobile app or banking USSD to send payment.</li>
-                                        <li>Enter the exact amount shown in this modal: <span class="method-amount">MWK —</span> and the Account Number shown above as the reference.</li>
-                                        <li>Come back to this page—status will update automatically.</li>
-                                    </ol>
-                                </div>
-                            </div>
-                        </li>
-                    </ul>
-                </div>
-                <!--<div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div class="p-3 rounded-xl bg-white border border-slate-200">
-                        <p class="text-xs text-gray-500">Account Number</p>
-                        <div class="flex items-center gap-2">
-                            <span id="topUpTanValue" class="text-lg font-semibold">—</span>
-                            <button id="topUpTanCopy" type="button" class="px-2 py-1 rounded bg-gray-200 hover:bg-gray-300 text-xs">Copy</button>
+                <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-gray-600">Reference</p>
+                            <p id="topUpTanValue" class="text-xl font-bold text-custom-primary">—</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-sm text-gray-600">Amount</p>
+                            <p id="topUpAmountValue" class="text-lg font-semibold">—</p>
                         </div>
                     </div>
-                    <div class="p-3 rounded-xl bg-white border border-slate-200">
-                        <p class="text-xs text-gray-500">Amount</p>
-                        <p id="topUpAmountValue" class="text-lg font-semibold">—</p>
+                    <div>
+                        <p class="text-sm text-gray-600">Operator</p>
+                        <p id="topUpOperatorValue" class="text-sm font-semibold">—</p>
                     </div>
-                    <div class="p-3 rounded-xl bg-white border border-slate-200">
-                        <p class="text-xs text-gray-500">Expires In</p>
-                        <p id="topUpExpiryCountdown" class="text-lg font-semibold">—</p>
+                    <div class="flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-indigo-600" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10.011 10.011 0 0 0 12 2Zm1 15h-2v-2h2Zm0-4h-2V7h2Z"/></svg>
+                        <span id="topUpStatusText" class="text-sm text-gray-800">Awaiting payment…</span>
                     </div>
-                </div>-->
-                <div class="mt-3 p-3 rounded-xl bg-yellow-50 border border-yellow-200 flex items-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-yellow-600" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10.011 10.011 0 0 0 12 2Zm1 15h-2v-2h2Zm0-4h-2V7h2Z"/></svg>
-                    <span id="topUpStatusText" class="text-sm text-yellow-800">Awaiting payment confirmation…</span>
-                </div>
-                <div class="mt-3 flex gap-2">
-                    <button id="topUpCheckStatus" type="button" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm">Check Status Now</button>
-                    <button id="topUpBackToEdit" type="button" class="px-3 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-900 text-sm">Back to Edit</button>
-                    <button id="topUpDownloadReceipt" type="button" class="px-3 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm hidden">Download Receipt (PDF)</button>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="topUpCheckStatus" type="button" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm">Check Status</button>
+                        <button id="topUpDownloadReceipt" type="button" class="px-3 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm hidden">Download Receipt</button>
+                        <button id="topUpBackToEdit" type="button" class="px-3 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-900 text-sm">Back</button>
+                    </div>
                 </div>
             </div>
             <div class="flex items-center justify-between">
@@ -983,6 +933,50 @@ document.addEventListener('DOMContentLoaded', function(){
         </form>
     </div>
     </div>
+
+<!-- Fallback: ensure top-up modal opens even if earlier JS failed -->
+<script>
+console && console.log && console.log('Fallback topUp handler loaded');
+document.addEventListener('click', function(e){
+    try {
+        const target = e.target || e.srcElement;
+        if (!target) return;
+        if (target.id === 'topUpBtn' || (target.closest && target.closest('#topUpBtn'))) {
+            console && console.log && console.log('Fallback detected click on topUpBtn', target);
+            const modal = document.getElementById('topUpModal');
+            const backdrop = document.getElementById('topUpBackdrop');
+            if (!modal || !backdrop) return;
+            console && console.log && console.log('Fallback opening modal elements', { modalExists: !!modal, backdropExists: !!backdrop });
+            modal.classList.remove('hidden');
+            backdrop.classList.remove('hidden');
+            try { modal.style.display = 'flex'; modal.style.visibility = 'visible'; } catch(e){}
+            try { backdrop.style.display = 'block'; backdrop.style.visibility = 'visible'; } catch(e){}
+            // Basic UI init: reset sections and unit price
+            const RATE = <?php echo (float)DEFAULT_SMS_RATE; ?>;
+            const unitPriceEl = document.getElementById('topUpUnitPrice');
+            const qtySection = document.getElementById('topUpQuantitySection');
+            const summaryGrid = document.getElementById('topUpSummaryGrid');
+            const connectorSection = document.getElementById('topUpConnectorSection');
+            const instructionPanel = document.getElementById('topUpInstructionPanel');
+            if (unitPriceEl) unitPriceEl.textContent = RATE.toFixed(2);
+            instructionPanel && instructionPanel.classList.add('hidden');
+            qtySection && qtySection.classList.remove('hidden');
+            summaryGrid && summaryGrid.classList.remove('hidden');
+            connectorSection && connectorSection.classList.remove('hidden');
+            // Compute and populate estimates immediately so UI shows values
+            try {
+                const qtyEl = document.getElementById('topUpQuantity');
+                const totalCostEl = document.getElementById('topUpTotalCost');
+                const receiveUnitsEl = document.getElementById('topUpReceiveUnits');
+                const qty = parseInt(qtyEl?.value || '0', 10) || 0;
+                const amount = qty * RATE;
+                if (totalCostEl) totalCostEl.textContent = amount > 0 ? `MWK ${amount.toFixed(2)}` : '—';
+                if (receiveUnitsEl) receiveUnitsEl.textContent = `${qty > 0 ? qty : '—'} SMS`;
+            } catch (e) { /* ignore */ }
+        }
+    } catch (err) { console && console.error && console.error('Fallback topUp handler error', err); }
+});
+</script>
 
 <!-- Reveal API Key Modal -->
 <div id="revealBackdrop" class="fixed inset-0 bg-black/30 backdrop-blur-sm hidden z-40"></div>

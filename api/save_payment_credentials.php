@@ -18,7 +18,7 @@ if (!isLoggedIn()) {
 $raw = file_get_contents('php://input');
 $data = json_decode($raw, true);
 $provider = isset($data['provider']) ? trim((string)$data['provider']) : '';
-$environment = isset($data['environment']) ? trim((string)$data['environment']) : 'sandbox';
+$environment = isset($data['environment']) ? trim((string)$data['environment']) : 'live';
 $apiKey = isset($data['apiKey']) ? (string)$data['apiKey'] : '';
 $apiSecret = isset($data['apiSecret']) ? (string)$data['apiSecret'] : '';
 $organisationId = isset($data['organisationId']) ? (string)$data['organisationId'] : '';

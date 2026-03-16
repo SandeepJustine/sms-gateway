@@ -1,55 +1,18 @@
 <?php
+// Deprecated: This gateway API proxy previously forwarded requests to OneKhusa.
+// The project now uses PayChangu endpoints directly under `api/`.
+// Keep this file to avoid breaking callers but return a deprecation response.
+require __DIR__ . '/../config/config.php';
+require __DIR__ . '/../config/helpers.php';
 
-require '/config/config.php';
-require '/config/helpers.php';
-require '/api/OneKhusaClient.php';
-
-$config = require '/config/config.php';
-$client = new OneKhusaClient($config);
-
-$path = $_GET['action'] ?? '';
-
-try {
-
-    switch ($path) {
-
-        case 'request-to-pay':
-            jsonResponse(
-                $client->requestToPay(
-                    amount: (float) $_POST['amount'],
-                    description: $_POST['description'],
-                    reference: $_POST['reference'],
-                    capturedBy: $_POST['capturedBy']
-                )
-            );
-
-        case 'get-transaction':
-            jsonResponse(
-                $client->getTransaction($_GET['reference'])
-            );
-
-        case 'get-transactions':
-            jsonResponse(
-                $client->getTransactions([
-                    'transactionDate' => $_GET['date'],
-                    'pageNumber' => $_GET['page'] ?? 1,
-                    'numberOfReturnedRows' => $_GET['limit'] ?? 20,
-                    'isIncremental' => true,
-                    'searchBy' => $_GET['searchBy'] ?? null,
-                    'searchText' => $_GET['searchText'] ?? null
-                ])
-            );
-
-        case 'get-connectors':
-            jsonResponse(
-                $client->getAllConnectors()
-            );
-
-
-        default:
-            jsonResponse(['error' => 'Invalid endpoint'], 404);
-    }
-
-} catch (Exception $e) {
-    jsonResponse(['error' => $e->getMessage()], 500);
+function jsonResponse($data, $code = 200) {
+    http_response_code($code);
+    header('Content-Type: application/json');
+    echo json_encode($data);
+    exit;
 }
+
+jsonResponse([
+    'success' => false,
+    'message' => 'The OneKhusa proxy is deprecated. Use api/paychangu_* endpoints instead (e.g. api/paychangu_initiate_payment.php, api/paychangu_check_transaction.php).'
+], 410);

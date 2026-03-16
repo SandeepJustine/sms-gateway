@@ -19,7 +19,7 @@ if (!isLoggedIn()) {
 $raw = file_get_contents('php://input');
 $data = json_decode($raw, true);
 $reference = isset($data['reference']) ? trim((string)$data['reference']) : '';
-$env = isset($data['environment']) ? trim((string)$data['environment']) : 'sandbox';
+$env = isset($data['environment']) ? trim((string)$data['environment']) : 'live';
 $smsQty = isset($data['sms_quantity']) ? (int)$data['sms_quantity'] : 0;
 $amount = isset($data['amount']) ? (float)$data['amount'] : 0.0;
 // Optional pre-fetched token provided by client
@@ -35,7 +35,7 @@ try {
     if ($providedToken !== '') {
         $token = $providedToken;
     } else {
-        $tokenRes = onekhusaGetAccessToken($pdo, ($env === 'live' ? 'live' : 'sandbox'));
+        $tokenRes = onekhusaGetAccessToken($pdo, $env);
         if (!$tokenRes['success']) {
             echo json_encode(['success' => false, 'message' => 'Access token error: ' . ($tokenRes['message'] ?? 'Unknown')]);
             exit;
@@ -51,7 +51,7 @@ try {
         exit;
     }
 
-    $base = ($env === 'live') ? 'https://api.onekhusa.com/v1' : 'https://api.onekhusa.com/sandbox/v1';
+    $base = ($env === 'live') ? 'https://api.onekhusa.com/live/v1' : 'https://api.onekhusa.com/sandbox/v1';
     $url = $base . '/collections/getTransaction';
 
     $payload = [

@@ -9,8 +9,8 @@ if (!isLoggedIn()) {
 }
 
 $provider = isset($_GET['provider']) ? trim((string)$_GET['provider']) : 'onekhusa';
-$env = isset($_GET['env']) ? trim((string)$_GET['env']) : 'sandbox';
-$env = ($env === 'live') ? 'live' : 'sandbox';
+$env = isset($_GET['env']) ? trim((string)$_GET['env']) : 'live';
+if ($env !== 'sandbox' && $env !== 'live') $env = 'live';
 
 try {
     // Ensure table exists

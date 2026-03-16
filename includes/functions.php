@@ -419,7 +419,12 @@ function onekhusaGetAccessToken(PDO $pdo, $env = 'live') {
     // Derive base URL by environment
     $baseConf = isset($conf['base_url']) ? trim((string)$conf['base_url']) : '';
     // Prefer explicit base_url from config when provided; otherwise use env default
-    $base = $baseConf !== '' ? $baseConf : ($env === 'live' ? 'https://api.onekhusa.com/v1' : 'https://api.onekhusa.com/sandbox/v1');
+    $base = $baseConf !== ''
+    ? rtrim($baseConf, '/')
+    : ($env === 'live'
+        ? 'https://api.onekhusa.com/live/v1'
+        : 'https://api.onekhusa.com/sandbox/v1');
+
     $url = $base . '/account/getAccessToken';
     $payload = [
         'apiKey' => $apiKey,
@@ -463,7 +468,12 @@ function onekhusaGetAccessToken(PDO $pdo, $env = 'live') {
     $data = json_decode($response, true);
     gateway_log('onekhusa.token.response.raw', [ 'http_code' => $httpCode, 'env' => $env, 'raw' => is_array($data) ? $data : $response ]);
     $token = is_array($data) ? ($data['accessToken'] ?? $data['access_token'] ?? '') : '';
-    $expires = is_array($data) ? ($data['expiresAt'] ?? $data['expires_in'] ?? '') : '';
+    $expires = '';
+    if (isset($data['expiresIn'])) {
+        $expires = time() + ((int)$data['expiresIn'] - 60);
+    } elseif (isset($data['expiresAt'])) {
+        $expires = $data['expiresAt'];
+    }
     if ($httpCode === 200 && $token) {
         gateway_log('onekhusa.token.success', [ 'http_code' => $httpCode, 'env' => $env ]);
         return ['success' => true, 'token' => $token, 'expires' => $expires, 'raw' => $data, 'http_code' => $httpCode];

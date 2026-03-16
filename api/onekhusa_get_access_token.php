@@ -10,8 +10,8 @@ if (!isLoggedIn()) {
     exit;
 }
 
-$env = isset($_GET['env']) ? trim((string)$_GET['env']) : 'sandbox';
-if ($env !== 'sandbox' && $env !== 'live') $env = 'sandbox';
+$env = isset($_GET['env']) ? trim((string)$_GET['env']) : 'live';
+if ($env !== 'sandbox' && $env !== 'live') $env = 'live';
 
 try {
     $res = onekhusaGetAccessToken($pdo, $env);

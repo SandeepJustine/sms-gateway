@@ -10,8 +10,8 @@ if (!isLoggedIn()) {
     exit;
 }
 
-$env = isset($_GET['env']) ? trim((string)$_GET['env']) : 'sandbox';
-$env = ($env === 'live') ? 'live' : 'sandbox';
+$env = isset($_GET['env']) ? trim((string)$_GET['env']) : 'live';
+if ($env !== 'sandbox' && $env !== 'live') $env = 'live';
 
 try {
     // Get token
@@ -22,7 +22,7 @@ try {
     }
     $token = $tokenRes['token'];
 
-    $base = $env === 'live' ? 'https://api.onekhusa.com/v1' : 'https://api.onekhusa.com/sandbox/v1';
+    $base = $env === 'live' ? 'https://api.onekhusa.com/live/v1' : 'https://api.onekhusa.com/sandbox/v1';
     $url = $base . '/core/connectors/GetAll';
 
     $ch = curl_init($url);

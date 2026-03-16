@@ -43,36 +43,6 @@ $masked_api = mask_api_key($api_key);
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
-        <!-- API Settings -->
-        <div class="md:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm shadow-slate-900/5">
-            <h3 class="text-xl font-bold mb-4">API Settings</h3>
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-gray-700 mb-1">API Key</label>
-                    <div class="flex items-center gap-2">
-                        <input id="apiKeyMasked" type="text" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg bg-gray-50" value="<?php echo htmlspecialchars($masked_api ?: 'Not set'); ?>" readonly>
-                        <button id="revealApiKeyBtnPage" class="px-3 py-2 rounded-lg btn-primary">Reveal</button>
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-gray-700 mb-1">Sender ID</label>
-                    <input id="senderIdInput" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg" value="<?php echo htmlspecialchars($sender_id); ?>" placeholder="e.g., TECH265">
-                </div>
-                <div>
-                    <label class="block text-gray-700 mb-1">Update API Key</label>
-                    <input id="apiKeyInput" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg" value="<?php echo htmlspecialchars($api_key); ?>" placeholder="Paste provider-issued API key">
-                    <p class="text-xs text-gray-500 mt-1">Use the key provided by your SMS provider.</p>
-                </div>
-                <div>
-                    <label class="block text-gray-700 mb-1">Confirm Password</label>
-                    <input id="confirmPasswordSettings" type="password" class="w-full px-3 py-2 border border-slate-300 rounded-lg" placeholder="Your account password"/>
-                </div>
-                <div class="flex justify-end">
-                    <button id="saveApiSettingsBtn" class="px-4 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-200">Save Settings</button>
-                </div>
-            </div>
-        </div>
-
         <!-- Payments / Top-Up -->
         <div class="md:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm shadow-slate-900/5">
             <h3 class="text-xl font-bold mb-4">Purchase SMS</h3>
@@ -192,15 +162,44 @@ $masked_api = mask_api_key($api_key);
                 <button id="initiatePurchaseBtn" class="px-4 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-200">Make Payment</button>
             </div>
         </div>
+        <!-- API Settings -->
+        <div class="md:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm shadow-slate-900/5">
+            <h3 class="text-xl font-bold mb-4">API Settings</h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-gray-700 mb-1">API Key</label>
+                    <div class="flex items-center gap-2">
+                        <input id="apiKeyMasked" type="text" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg bg-gray-50" value="<?php echo htmlspecialchars($masked_api ?: 'Not set'); ?>" readonly>
+                        <button id="revealApiKeyBtnPage" class="px-3 py-2 rounded-lg btn-primary">Reveal</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-gray-700 mb-1">Sender ID</label>
+                    <input id="senderIdInput" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg" value="<?php echo htmlspecialchars($sender_id); ?>" placeholder="e.g., TECH265">
+                </div>
+                <div>
+                    <label class="block text-gray-700 mb-1">Update API Key</label>
+                    <input id="apiKeyInput" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg" value="<?php echo htmlspecialchars($api_key); ?>" placeholder="Paste provider-issued API key">
+                    <p class="text-xs text-gray-500 mt-1">Use the key provided by your SMS provider.</p>
+                </div>
+                <div>
+                    <label class="block text-gray-700 mb-1">Confirm Password</label>
+                    <input id="confirmPasswordSettings" type="password" class="w-full px-3 py-2 border border-slate-300 rounded-lg" placeholder="Your account password"/>
+                </div>
+                <div class="flex justify-end">
+                    <button id="saveApiSettingsBtn" class="px-4 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-200">Save Settings</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- RTP Payment Details -->
     <div id="rtpDetailsCard" class="mt-6 hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm shadow-slate-900/5">
         <h3 class="text-xl font-bold mb-3">Payment Instructions</h3>
-        <p class="text-sm text-gray-600">Use the timed account number below to complete your mobile money payment before it expires.</p>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-3">
+        <p class="text-sm text-gray-600">Use the account number below to complete the payment.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 mt-3">
             <div class="p-3 rounded-xl bg-gray-50 border border-slate-200">
-                <p class="text-xs text-gray-500">Timed Account Number</p>
+                <p class="text-xs text-gray-500">Account Number</p>
                 <div class="flex items-center gap-2">
                     <p id="rtpTAN" class="text-lg font-semibold">—</p>
                     <button id="copyTANBtn" class="px-2 py-1 rounded bg-gray-200 hover:bg-gray-300 text-sm">Copy</button>
@@ -214,6 +213,11 @@ $masked_api = mask_api_key($api_key);
                 <p class="text-xs text-gray-500">Reference</p>
                 <p id="rtpReference" class="text-lg font-semibold">—</p>
             </div>
+            <div class="p-3 rounded-xl bg-gray-50 border border-slate-200">
+                <p class="text-xs text-gray-500">Bank / Account</p>
+                <p id="rtpBank" class="text-sm text-gray-700">—</p>
+                <p id="rtpAccountName" class="text-sm text-gray-700">—</p>
+            </div>
         </div>
         <p id="rtpInstructionText" class="text-sm text-gray-800"></p>
         <div class="mt-3 flex gap-2">
@@ -222,36 +226,20 @@ $masked_api = mask_api_key($api_key);
         </div>
     </div>
 
-    <!-- OneKhusa Environment, Token & Connectors (uses config/config.php) -->
+    <!-- PayChangu Connectors -->
     <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
         <div class="md:col-span-12 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm shadow-slate-900/5">
-            <h3 class="text-xl font-bold mb-4">Payment Provider (OneKhusa)</h3>
+            <h3 class="text-xl font-bold mb-4">Powered by PayChangu</h3>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-gray-700 mb-1">Environment</label>
-                    <select id="khusaEnv" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
-                        <option value="sandbox" selected>Sandbox</option>
-                        <option value="live">Live</option>
-                    </select>
-                </div>
                 <div class="md:col-span-2">
-                    <p class="text-xs text-gray-500">Credentials are loaded from config/config.php. No manual entry required.</p>
+                    <p class="text-xs text-gray-500">List of available Mobile Money Operators</p>.</p>
                 </div>
             </div>
             <div class="mt-4 flex gap-2 justify-end">
-                <button id="getKhusaTokenBtn" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white">Get Access Token</button>
+                <button id="getConnectorsBtn" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white">Fetch Operators</button>
             </div>
             <div class="mt-4 p-3 rounded-xl bg-gray-50 border border-slate-200">
-                <p class="text-xs text-gray-500">Access Token</p>
-                <p id="khusaTokenOut" class="text-sm break-all">—</p>
-                <p id="khusaTokenMeta" class="text-xs text-gray-500 mt-1">Expires: —</p>
-            </div>
-            <div class="mt-6">
-                <div class="flex items-center justify-between mb-2">
-                    <h4 class="text-lg font-semibold">Available Connectors</h4>
-                    <button id="getConnectorsBtn" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white">Fetch Connectors</button>
-                </div>
-                <div id="connectorsContainer" class="p-3 rounded-xl bg-gray-50 border border-slate-200">
+                <div id="connectorsContainer" class="p-0 rounded-xl bg-transparent border-0">
                     <div id="connectorsStatus" class="text-sm text-gray-500">No data yet.</div>
                     <ul id="connectorsList" class="mt-2 space-y-1"></ul>
                 </div>
@@ -277,8 +265,8 @@ $masked_api = mask_api_key($api_key);
                 <tbody>
                         <?php
                             try {
-                                // Pagination: show 10 entries per page
-                                $perPage = 10;
+                                // Pagination: show 5 entries per page
+                                $perPage = 5;
                                 $page = isset($_GET['history_page']) ? max(1, (int)$_GET['history_page']) : 1;
                                 $offset = ($page - 1) * $perPage;
 
@@ -402,13 +390,13 @@ document.addEventListener('DOMContentLoaded', function(){
         } catch (e) { alert('Network error'); }
     });
 
-    // Initiate purchase (OneKhusa RTP for mobile)
+    // Initiate purchase (PayChangu RTP for mobile)
     const purchaseBtn = document.getElementById('initiatePurchaseBtn');
     purchaseBtn && purchaseBtn.addEventListener('click', async function(){
         const qty = parseInt(document.getElementById('purchaseQty').value || '0', 10) || 0;
         if (!qty || qty <= 0) { alert('Please enter a valid SMS quantity.'); return; }
         const amount = qty * RATE;
-        // show loader and hide env/connectors while initiating
+        // show loader and hide connectors while initiating
         const purchaseLoader = document.getElementById('purchaseLoader');
         if (purchaseLoader) purchaseLoader.classList.remove('hidden');
         purchaseBtn.disabled = true;
@@ -417,7 +405,7 @@ document.addEventListener('DOMContentLoaded', function(){
         if (globalSpinner) { globalSpinner.classList.remove('hidden'); globalSpinner.setAttribute('aria-hidden','false'); }
         purchaseBtn.setAttribute('aria-busy','true');
         // hide environment select container (closest div) and connectors container
-        try { const envEl = document.getElementById('khusaEnv'); envEl && envEl.closest('div') && envEl.closest('div').classList.add('hidden'); } catch(e){}
+        // no environment selector for PayChangu; keep connectors hidden
         const connectorsContainer = document.getElementById('connectorsContainer');
         connectorsContainer && connectorsContainer.classList.add('hidden');
         const method = document.querySelector('input[name="purchase_method"]:checked')?.value || 'mobile';
@@ -426,30 +414,65 @@ document.addEventListener('DOMContentLoaded', function(){
         const referenceNumber = (document.getElementById('purchaseRef').value || '').trim();
         const transactionDescription = (document.getElementById('purchaseDesc').value || '').trim();
         const meta = { mobile_number: mobile || null, bank_reference: bankRef || null };
-        const env = document.getElementById('khusaEnv').value || 'sandbox';
+            const env = 'live';
         const connectorEl = document.getElementById('selectedConnector');
-        const connector_id = connectorEl && connectorEl.value ? parseInt(connectorEl.value, 10) : null;
+        const operatorRef = connectorEl && connectorEl.value ? connectorEl.value : '';
         try {
-            const r = await fetch('api/onekhusa_initiate_payment.php', {
+            // Build request body depending on selected method
+            let requestBody;
+            if (method === 'bank') {
+                requestBody = {
+                    payment_method: 'mobile_bank_transfer',
+                    currency: 'MWK',
+                    amount: amount,
+                    reference_id: referenceNumber || null,
+                    metadata: { bank_reference: bankRef || null }
+                };
+            } else {
+                requestBody = { mobile_money_operator_ref_id: operatorRef, amount: amount, sms_quantity: qty, currency: 'MWK', phone: mobile || null, reference_id: referenceNumber || null, metadata: meta };
+            }
+
+            const r = await fetch('api/paychangu_initiate_payment.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ amount: amount, sms_quantity: qty, payment_method: method, connector_id: connector_id, meta: meta, environment: env, referenceNumber: referenceNumber, description: transactionDescription })
+                body: JSON.stringify(requestBody)
             });
             const data = await r.json();
             if (data.success) {
-                // Show RTP details with customer instruction
+                // Show RTP/details with customer instruction
                 const card = document.getElementById('rtpDetailsCard');
                 card.classList.remove('hidden');
-                const tan = data.timed_account_number || '—';
-                const exp = data.expiry_date || '';
-                const expMins = data.expiry_in_minutes || 15;
-                document.getElementById('rtpTAN').textContent = tan;
-                document.getElementById('rtpExpiry').textContent = exp || (expMins + ' minutes');
-                document.getElementById('rtpReference').textContent = data.reference || '—';
-                const instruction = `Pay MWK ${amount.toFixed(2)} using your preferred bank or mobile money platform and enter TAN: ${tan} within ${expMins} minutes.`;
-                document.getElementById('rtpInstructionText').textContent = instruction;
+                // Extract provider reference/charge id and handle bank-specific response
+                const providerRef = (data.reference) || (data.data && (data.data.charge_id || data.data.ref_id || data.data.ref)) || '';
+                if (method === 'bank' && data.data && data.data.payment_account_details) {
+                    const acct = data.data.payment_account_details;
+                    const txn = data.data.transaction || {};
+                    const chargeId = txn.charge_id || txn.ref_id || txn.ref || providerRef;
+                    document.getElementById('rtpTAN').textContent = acct.account_number || chargeId || '—';
+                    document.getElementById('rtpExpiry').textContent = acct.account_expiration_timestamp ? new Date(acct.account_expiration_timestamp * 1000).toLocaleString() : '';
+                    document.getElementById('rtpReference').textContent = chargeId || '—';
+                    let instruction = 'Bank transfer details: ';
+                    instruction += (acct.bank_name ? acct.bank_name + ' — ' : '');
+                    instruction += (acct.account_number ? 'Account: ' + acct.account_number + ' — ' : '');
+                    instruction += (acct.account_name ? 'Name: ' + acct.account_name + '. ' : '');
+                    instruction += 'Use reference: ' + (chargeId || referenceNumber || '') + '.';
+                    document.getElementById('rtpInstructionText').textContent = instruction;
+                    card.dataset.reference = chargeId || providerRef || '';
+                    card.dataset.trace_id = (data.data.transaction && data.data.transaction.trace_id) ? data.data.transaction.trace_id : '';
+                    document.getElementById('rtpBank').textContent = acct.bank_name || '—';
+                    document.getElementById('rtpAccountName').textContent = acct.account_name || '—';
+                } else {
+                    document.getElementById('rtpTAN').textContent = providerRef || '—';
+                    document.getElementById('rtpExpiry').textContent = '';
+                    document.getElementById('rtpReference').textContent = providerRef || '—';
+                    const instruction = providerRef ? `Please complete the mobile money flow` : `Follow the instructions from your mobile money provider to complete payment.`;
+                    document.getElementById('rtpInstructionText').textContent = instruction;
+                    card.dataset.reference = providerRef || '';
+                    card.dataset.trace_id = '';
+                    document.getElementById('rtpBank').textContent = '—';
+                    document.getElementById('rtpAccountName').textContent = '—';
+                }
                 // Persist details for manual status check
-                card.dataset.reference = data.reference || '';
                 card.dataset.environment = env;
                 card.dataset.qty = String(qty);
                 card.dataset.amount = String(amount);
@@ -463,7 +486,6 @@ document.addEventListener('DOMContentLoaded', function(){
                 const purchaseLoader = document.getElementById('purchaseLoader'); if (purchaseLoader) purchaseLoader.classList.add('hidden');
                 purchaseBtn.disabled = false;
                 if (globalSpinner) { globalSpinner.classList.add('hidden'); globalSpinner.setAttribute('aria-hidden','true'); }
-                try { const envEl = document.getElementById('khusaEnv'); envEl && envEl.closest('div') && envEl.closest('div').classList.remove('hidden'); } catch(e){}
                 const connectorsContainer = document.getElementById('connectorsContainer'); connectorsContainer && connectorsContainer.classList.remove('hidden');
                 alert(data.message || 'Payment initiation failed');
             }
@@ -472,7 +494,6 @@ document.addEventListener('DOMContentLoaded', function(){
             const purchaseLoader = document.getElementById('purchaseLoader'); if (purchaseLoader) purchaseLoader.classList.add('hidden');
             if (globalSpinner) { globalSpinner.classList.add('hidden'); globalSpinner.setAttribute('aria-hidden','true'); }
             purchaseBtn.disabled = false; purchaseBtn.removeAttribute('aria-busy');
-            try { const envEl = document.getElementById('khusaEnv'); envEl && envEl.closest('div') && envEl.closest('div').classList.remove('hidden'); } catch(e){}
             const connectorsContainer = document.getElementById('connectorsContainer'); connectorsContainer && connectorsContainer.classList.remove('hidden');
             alert('Network error');
         }
@@ -482,29 +503,11 @@ document.addEventListener('DOMContentLoaded', function(){
     const copyBtn = document.getElementById('copyTANBtn');
     copyBtn && copyBtn.addEventListener('click', async function(){
         const tan = document.getElementById('rtpTAN').textContent;
-        try { await navigator.clipboard.writeText(tan); alert('Timed Account Number copied'); }
+        try { await navigator.clipboard.writeText(tan); alert('Reference Number copied'); }
         catch (e) { alert('Copy failed'); }
     });
 
-    // Get OneKhusa access token (from config)
-    const getTokenBtn = document.getElementById('getKhusaTokenBtn');
-    getTokenBtn && getTokenBtn.addEventListener('click', async function(){
-        const env = document.getElementById('khusaEnv').value;
-        try {
-            const r = await fetch('api/onekhusa_get_access_token.php?env=' + encodeURIComponent(env));
-            const data = await r.json();
-            if (data.success) {
-                document.getElementById('khusaTokenOut').textContent = data.access_token || '—';
-                const exp = data.expires_at || data.expires_in || '—';
-                document.getElementById('khusaTokenMeta').textContent = 'Expires: ' + exp;
-                // Persist token for manual checks
-                const card = document.getElementById('rtpDetailsCard');
-                if (card) { card.dataset.access_token = data.access_token || ''; }
-            } else {
-                alert(data.message || 'Failed to get token');
-            }
-        } catch (e) { alert('Network error'); }
-    });
+    // No token button for PayChangu
 
     // No manual credential fields; env changes affect which base URL is used server-side.
     // Manual Check Status for RTP (reads dataset from card)
@@ -512,7 +515,7 @@ document.addEventListener('DOMContentLoaded', function(){
     rtpCheckBtn && rtpCheckBtn.addEventListener('click', async function(){
         const card = document.getElementById('rtpDetailsCard');
         const ref = card.dataset.reference || '';
-        const env = card.dataset.environment || (document.getElementById('khusaEnv').value || 'sandbox');
+        const env = card.dataset.environment || 'live';
         const qty = parseInt(card.dataset.qty || '0', 10) || 0;
         const amount = parseFloat(card.dataset.amount || '0') || 0;
         const accessToken = card.dataset.access_token || '';
@@ -520,12 +523,15 @@ document.addEventListener('DOMContentLoaded', function(){
         if (!ref) { statusText.textContent = 'No reference found yet.'; return; }
         statusText.textContent = 'Checking payment status…';
         try {
-            const r = await fetch('api/onekhusa_check_transaction.php', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ reference: ref, environment: env, sms_quantity: qty, amount: amount, access_token: accessToken })
-            });
+            const payload = { reference: ref, sms_quantity: qty, amount: amount };
+            const trace = card.dataset.trace_id || '';
+            if (trace) payload.trace_id = trace;
+            const r = await fetch('api/paychangu_check_transaction.php', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
             const data = await r.json();
-            if (data.success) { statusText.textContent = 'Payment confirmed. Updating balance…'; location.reload(); }
+            if (data.success) { statusText.textContent = 'Payment confirmed. Updating balance…'; if (data.receipt) window.open(data.receipt, '_blank'); setTimeout(() => location.reload(), 800); }
             else { statusText.textContent = 'Still awaiting payment confirmation…'; }
         } catch (e) { statusText.textContent = 'Status check failed'; }
     });
@@ -533,25 +539,24 @@ document.addEventListener('DOMContentLoaded', function(){
     // Fetch connectors
     const getConnectorsBtn = document.getElementById('getConnectorsBtn');
     getConnectorsBtn && getConnectorsBtn.addEventListener('click', async function(){
-        const env = document.getElementById('khusaEnv').value;
         const statusEl = document.getElementById('connectorsStatus');
         const listEl = document.getElementById('connectorsList');
         statusEl.textContent = 'Loading...';
         listEl.innerHTML = '';
         try {
-            const r = await fetch('api/onekhusa_get_connectors.php?env=' + encodeURIComponent(env));
+            const r = await fetch('api/paychangu_get_mobile_money.php');
             const data = await r.json();
-            if (data.success && Array.isArray(data.connectors)) {
-                statusEl.textContent = 'Fetched ' + data.connectors.length + ' connectors';
-                data.connectors.forEach(c => {
+            if (data.success && Array.isArray(data.operators)) {
+                statusEl.textContent = 'Fetched ' + data.operators.length + ' operators';
+                data.operators.forEach(c => {
                     const li = document.createElement('li');
-                    const name = c.name || c.connectorName || c.displayName || 'Unnamed';
-                    const code = c.code || c.connectorCode || '';
+                    const name = c.name || c.displayName || 'Unnamed';
+                    const code = c.short_code || c.ref_id || c.id || '';
                     li.textContent = code ? (name + ' (' + code + ')') : name;
                     listEl.appendChild(li);
                 });
-                // Map connector IDs to UI wallet/bank options
-                try { applyConnectorsToUI(data.connectors); } catch (e) { /* ignore mapping errors */ }
+                // Map operators to UI wallet/bank options
+                try { applyConnectorsToUI(data.operators); } catch (e) { /* ignore mapping errors */ }
             } else {
                 statusEl.textContent = 'Failed: ' + (data.message || 'Unknown error');
             }
@@ -568,6 +573,24 @@ document.addEventListener('DOMContentLoaded', function(){
         document.querySelectorAll('#bankInstructionPanels .bank-instr').forEach(el => el.classList.add('hidden'));
     }
 
+    // Helper to activate a wallet element with visual and accessibility state
+    function activateWalletElement(el){
+        if (!el) return;
+        document.querySelectorAll('.wallet-option').forEach(w=>{
+            w.classList.toggle('active', w === el);
+            w.setAttribute('aria-pressed', w === el ? 'true' : 'false');
+            const prevBadge = w.querySelector('.selected-badge'); if (prevBadge) prevBadge.remove();
+        });
+        el.classList.add('active');
+        el.setAttribute('aria-pressed','true');
+        // add check badge
+        const badge = document.createElement('span'); badge.className = 'selected-badge absolute -top-2 -right-2 bg-green-600 text-white rounded-full w-6 h-6 flex items-center justify-center'; badge.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path fill-rule="evenodd" d="M16.704 5.04a.75.75 0 010 1.06l-7.25 7.5a.75.75 0 01-1.06 0l-3.25-3.25a.75.75 0 011.06-1.06L9 11.439l6.974-7.212a.75.75 0 011.06 0z" clip-rule="evenodd"/></svg>';
+        el.appendChild(badge);
+        const r = el.querySelector('input[name="mobile_wallet"]'); if (r) r.checked = true;
+        const selectedEl = document.getElementById('selectedConnector'); if (selectedEl) selectedEl.value = el.dataset.connector || '';
+    }
+
+    // Wire up show-instr buttons to show instructions and activate the wallet
     document.querySelectorAll('.show-instr-btn').forEach(btn => {
         btn.addEventListener('click', function(e){
             const label = e.target.closest('.wallet-option');
@@ -576,23 +599,20 @@ document.addEventListener('DOMContentLoaded', function(){
             hideAllWalletInstr();
             const panel = document.querySelector('#walletInstructions .instr-panel[data-wallet="'+wallet+'"]');
             if (panel) panel.classList.toggle('hidden');
-            // mark active
-            document.querySelectorAll('.wallet-option').forEach(w => w.classList.toggle('active', w.dataset.wallet === wallet));
-            const r = document.querySelector('input[name="mobile_wallet"][value="'+wallet+'"]'); if (r) r.checked = true;
-            // set selected connector id
-            const selectedEl = document.getElementById('selectedConnector');
-            if (selectedEl && label) selectedEl.value = label.dataset.connector || '';
+            // activate the corresponding wallet element
+            const targetLabel = document.querySelector('.wallet-option[data-wallet="'+wallet+'"]');
+            if (targetLabel) activateWalletElement(targetLabel);
         });
     });
 
+    // Enhance wallet options for keyboard and accessibility and wire activation
     document.querySelectorAll('.wallet-option').forEach(lbl => {
-        lbl.addEventListener('click', function(){
-            const wallet = lbl.dataset.wallet;
-            document.querySelectorAll('.wallet-option').forEach(w => w.classList.toggle('active', w === lbl));
-            const r = lbl.querySelector('input[name="mobile_wallet"]'); if (r) r.checked = true;
-            const selectedEl = document.getElementById('selectedConnector');
-            if (selectedEl) selectedEl.value = lbl.dataset.connector || '';
-        });
+        lbl.classList.add('relative');
+        lbl.setAttribute('role','button');
+        lbl.setAttribute('tabindex','0');
+        lbl.setAttribute('aria-pressed', lbl.classList.contains('active') ? 'true' : 'false');
+        lbl.addEventListener('click', function(){ activateWalletElement(lbl); });
+        lbl.addEventListener('keydown', function(ev){ if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); activateWalletElement(lbl); } });
     });
 
     document.querySelectorAll('.show-bank-instr').forEach(btn => {
@@ -616,14 +636,14 @@ document.addEventListener('DOMContentLoaded', function(){
         if (!Array.isArray(connectors)) return;
         const normalized = connectors.map(c => ({
             raw: c,
-            id: (c.id || c.connectorId || c.connector_id || c.code || c.connectorCode || '').toString(),
+            id: (c.ref_id || c.id || c.connectorId || c.connector_id || c.code || c.connectorCode || '').toString(),
             name: (c.name || c.displayName || c.connectorName || '').toString().toLowerCase(),
-            code: (c.code || c.connectorCode || '').toString().toLowerCase()
+            code: (c.short_code || c.code || c.connectorCode || '').toString().toLowerCase()
         }));
 
         const matchers = {
-            airtel: ['airtel','airtel money','112400'],
-            tnm: ['tnm','m-pamba','mpamba','112500'],
+            airtel: ['airtel','airtel money','airtelmoney','airtel_money','airtel-money','airtel_money'],
+            tnm: ['tnm','m-pamba','mpamba','tnm mpamba','m pamba'],
             nb: ['nb','national bank','221300'],
             nbs: ['nbs','nbs bank','221400'],
             fdh: ['fdh','fdh bank','221500']
@@ -675,13 +695,23 @@ document.addEventListener('DOMContentLoaded', function(){
     const autoFetchBtn = document.getElementById('getConnectorsBtn');
     if (autoFetchBtn) autoFetchBtn.click();
 
-    // bank-card click selection
-    document.querySelectorAll('.bank-card').forEach(card => {
-        card.addEventListener('click', function(){
-            document.querySelectorAll('.bank-card').forEach(c => c.classList.toggle('active', c === card));
-            const selectedEl = document.getElementById('selectedConnector');
-            if (selectedEl) selectedEl.value = card.dataset.connector || '';
+    // bank-card click selection with active state + accessibility
+    function activateBankElement(card){
+        if (!card) return;
+        document.querySelectorAll('.bank-card').forEach(c=>{
+            c.classList.toggle('active', c === card);
+            c.setAttribute('aria-pressed', c === card ? 'true' : 'false');
+            const prev = c.querySelector('.selected-badge'); if (prev) prev.remove();
         });
+        card.classList.add('active'); card.setAttribute('aria-pressed','true');
+        const badge = document.createElement('span'); badge.className = 'selected-badge absolute -top-2 -right-2 bg-green-600 text-white rounded-full w-6 h-6 flex items-center justify-center'; badge.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path fill-rule="evenodd" d="M16.704 5.04a.75.75 0 010 1.06l-7.25 7.5a.75.75 0 01-1.06 0l-3.25-3.25a.75.75 0 011.06-1.06L9 11.439l6.974-7.212a.75.75 0 011.06 0z" clip-rule="evenodd"/></svg>';
+        card.appendChild(badge);
+        const selectedEl = document.getElementById('selectedConnector'); if (selectedEl) selectedEl.value = card.dataset.connector || '';
+    }
+    document.querySelectorAll('.bank-card').forEach(card => {
+        card.classList.add('relative'); card.setAttribute('role','button'); card.setAttribute('tabindex','0'); card.setAttribute('aria-pressed', card.classList.contains('active') ? 'true' : 'false');
+        card.addEventListener('click', function(){ activateBankElement(card); });
+        card.addEventListener('keydown', function(ev){ if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); activateBankElement(card); } });
     });
 });
 </script>

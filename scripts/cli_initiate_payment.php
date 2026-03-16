@@ -9,8 +9,8 @@ require_once __DIR__ . '/../config/constants.php';
 
 $amount = isset($argv[1]) ? (float)$argv[1] : 1.00;
 $qty = isset($argv[2]) ? (int)$argv[2] : 1;
-$env = isset($argv[3]) ? $argv[3] : 'sandbox';
-$env = ($env === 'live') ? 'live' : 'sandbox';
+$env = isset($argv[3]) ? $argv[3] : 'live';
+if ($env !== 'sandbox' && $env !== 'live') $env = 'live';
 
 try {
     $tokenRes = onekhusaGetAccessToken($pdo, $env);
@@ -27,7 +27,7 @@ try {
         exit(0);
     }
 
-    $base = ($env === 'live') ? 'https://api.onekhusa.com/v1' : 'https://api.onekhusa.com/sandbox/v1';
+    $base = ($env === 'live') ? 'https://api.onekhusa.com/live/v1' : 'https://api.onekhusa.com/sandbox/v1';
     $url = $base . '/collections/requestToPay/initiate';
 
     $idempotency = bin2hex(random_bytes(12));
@@ -74,7 +74,9 @@ try {
 }
 
 
-<script>
+
+    
+    <script>
     $(document).ready(function () {
         // Show modal with pre-filled data
         $("body").find('.update-credit').on('click', function () {
@@ -116,8 +118,7 @@ try {
             });
 
         });
-    </script>
-    <script>
+
         $(document).ready(function ()     
 
         $('.update-key').on('click', function (e) {
