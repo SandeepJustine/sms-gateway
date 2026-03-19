@@ -309,6 +309,10 @@ $masked_api = mask_api_key($api_key);
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                     Check Status Now
                 </button>
+                <button id="rtpRetryVerifyBtn" class="hidden inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-amber-700 text-sm font-semibold border border-amber-300 bg-amber-50 hover:bg-amber-100 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                    Retry Verification
+                </button>
                 <span id="rtpStatusText" class="text-sm text-slate-500">Awaiting payment confirmation…</span>
             </div>
         </div>
@@ -421,6 +425,10 @@ $masked_api = mask_api_key($api_key);
                 <button id="btcCheckStatusBtn" type="button" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-white text-sm font-bold shadow-md transition hover:-translate-y-0.5 active:scale-95" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                     Check Payment Status
+                </button>
+                <button id="btcRetryVerifyBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-amber-700 text-sm font-semibold border border-amber-300 bg-amber-50 hover:bg-amber-100 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                    Retry Verification
                 </button>
                 <span id="btcStatusText" class="text-sm text-slate-500 flex items-center gap-1.5">
                     <svg class="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>
@@ -783,6 +791,7 @@ document.addEventListener('DOMContentLoaded', function(){
         const accessToken = card.dataset.access_token || '';
         const statusText = document.getElementById('rtpStatusText');
         if (!ref) { statusText.textContent = 'No reference found yet.'; return; }
+        this.disabled = true;
         statusText.textContent = 'Checking payment status…';
         try {
             const payload = { reference: ref, sms_quantity: qty, amount: amount };
@@ -837,8 +846,43 @@ document.addEventListener('DOMContentLoaded', function(){
                     setTimeout(() => location.reload(), 1200);
                 }
             }
-            else { statusText.textContent = 'Still awaiting payment confirmation…'; }
-        } catch (e) { statusText.textContent = 'Status check failed'; }
+            else { statusText.textContent = 'Still awaiting payment confirmation…'; document.getElementById('rtpRetryVerifyBtn') && document.getElementById('rtpRetryVerifyBtn').classList.remove('hidden'); this.disabled = false; }
+        } catch (e) { statusText.textContent = 'Status check failed'; document.getElementById('rtpRetryVerifyBtn') && document.getElementById('rtpRetryVerifyBtn').classList.remove('hidden'); this.disabled = false; }
+    });
+
+    // Retry Verification for RTP card — calls backup /verify-payment/{tx_ref}
+    const rtpRetryBtn = document.getElementById('rtpRetryVerifyBtn');
+    rtpRetryBtn && rtpRetryBtn.addEventListener('click', async function () {
+        const card = document.getElementById('rtpDetailsCard');
+        const txRef = card.dataset.reference || '';
+        const qty   = parseInt(card.dataset.qty    || '0', 10) || 0;
+        const amount = parseFloat(card.dataset.amount || '0') || 0;
+        const statusText = document.getElementById('rtpStatusText');
+        if (!txRef) { statusText.textContent = 'No reference found yet.'; return; }
+        this.disabled = true;
+        statusText.textContent = 'Running backup verification…';
+        try {
+            const r = await fetch('api/paychangu_verify_txref.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tx_ref: txRef, sms_quantity: qty, amount: amount })
+            });
+            const data = await r.json();
+            if (data.success) {
+                statusText.textContent = '✓ Payment verified! Updating balance…';
+                if (data.receipt) {
+                    sessionStorage.setItem('pendingReceipt', data.receipt);
+                    if (qty) sessionStorage.setItem('pendingReceiptQty', qty);
+                }
+                setTimeout(() => location.reload(), 1200);
+            } else {
+                statusText.textContent = data.message || 'Backup verification failed.';
+                this.disabled = false;
+            }
+        } catch (e) {
+            statusText.textContent = 'Backup verification request failed.';
+            this.disabled = false;
+        }
     });
 
     // ---- Bank Transfer Card: countdown, copy, status check ----
@@ -918,10 +962,49 @@ document.addEventListener('DOMContentLoaded', function(){
                 setTimeout(() => location.reload(), 1500);
             } else {
                 statusText.textContent = 'Still awaiting confirmation. Try again in a moment.';
+                document.getElementById('btcRetryVerifyBtn') && document.getElementById('btcRetryVerifyBtn').classList.remove('hidden');
                 this.disabled = false;
             }
         } catch (e) {
             statusText.textContent = 'Status check failed. Please retry.';
+            document.getElementById('btcRetryVerifyBtn') && document.getElementById('btcRetryVerifyBtn').classList.remove('hidden');
+            this.disabled = false;
+        }
+    });
+
+    // Retry Verification for bank transfer card — calls backup /verify-payment/{tx_ref}
+    const btcRetryBtn = document.getElementById('btcRetryVerifyBtn');
+    btcRetryBtn && btcRetryBtn.addEventListener('click', async function () {
+        const btc = document.getElementById('bankTransferCard');
+        const txRef  = btc.dataset.reference || '';
+        const qty    = parseInt(btc.dataset.qty    || '0', 10) || 0;
+        const amount = parseFloat(btc.dataset.amount || '0') || 0;
+        const statusText = document.getElementById('btcStatusText');
+        if (!txRef) { statusText.textContent = 'No reference found.'; return; }
+        this.disabled = true;
+        statusText.innerHTML = '<svg class="inline animate-spin w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" stroke-dasharray="60" fill="none"/></svg> Running backup verification…';
+        try {
+            const r = await fetch('api/paychangu_verify_txref.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tx_ref: txRef, sms_quantity: qty, amount: amount })
+            });
+            const data = await r.json();
+            if (data.success) {
+                statusText.textContent = '✓ Payment verified! Updating balance…';
+                statusText.className = 'text-sm text-emerald-600 font-semibold';
+                if (btcCountdownInterval) clearInterval(btcCountdownInterval);
+                if (data.receipt) {
+                    sessionStorage.setItem('pendingReceipt', data.receipt);
+                    if (qty) sessionStorage.setItem('pendingReceiptQty', qty);
+                }
+                setTimeout(() => location.reload(), 1500);
+            } else {
+                statusText.textContent = data.message || 'Backup verification failed.';
+                this.disabled = false;
+            }
+        } catch (e) {
+            statusText.textContent = 'Backup verification request failed.';
             this.disabled = false;
         }
     });

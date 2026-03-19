@@ -28,9 +28,9 @@ if ($action === 'redeem') {
     }
 
     try {
-        // Fetch voucher from DB
-        $stmt = $pdo->prepare('SELECT * FROM vouchers WHERE voucher_code = ? AND user_id = ? LIMIT 1');
-        $stmt->execute([$voucher_code, $_SESSION['user_id']]);
+        // Fetch voucher from DB (any user may redeem a pending voucher)
+        $stmt = $pdo->prepare('SELECT * FROM vouchers WHERE voucher_code = ? LIMIT 1');
+        $stmt->execute([$voucher_code]);
         $voucher = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$voucher) {
@@ -83,14 +83,21 @@ if ($action === 'redeem') {
         $creditResp = json_decode($creditRespRaw, true);
         gateway_log('hostingmw.credit_topup.response', ['http_code' => $creditCode, 'raw' => is_array($creditResp) ? $creditResp : $creditRespRaw]);
 
-        $redeemSuccess = ($creditCode >= 200 && $creditCode < 300) && (
-            (is_array($creditResp) && (!empty($creditResp['success']) || !empty($creditResp['status']) && strtolower((string)$creditResp['status']) === 'success'))
-        );
+        // Trust any 2xx HTTP code as success unless the response body explicitly signals failure
+        $explicitFailure = false;
+        if (is_array($creditResp)) {
+            $respStatus  = strtolower((string)($creditResp['status'] ?? ''));
+            $respSuccess = $creditResp['success'] ?? null;
+            if ($respSuccess === false || in_array($respStatus, ['error', 'failed', 'fail'], true)) {
+                $explicitFailure = true;
+            }
+        }
+        $redeemSuccess = ($creditCode >= 200 && $creditCode < 300) && !$explicitFailure;
 
         if ($redeemSuccess) {
-            // Mark voucher as redeemed
-            $upd = $pdo->prepare('UPDATE vouchers SET status = ?, redeemed_at = NOW() WHERE id = ?');
-            $upd->execute(['redeemed', $voucher['id']]);
+            // Mark voucher as redeemed and assign it to the redeeming user
+            $upd = $pdo->prepare('UPDATE vouchers SET status = ?, redeemed_at = NOW(), user_id = ? WHERE id = ?');
+            $upd->execute(['redeemed', $_SESSION['user_id'], $voucher['id']]);
 
             // Credit user balance
             $amount = (float)$voucher['amount'];

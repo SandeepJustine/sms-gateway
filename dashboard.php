@@ -138,12 +138,21 @@ $unique = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
         <div class="grid grid-cols-1 md:grid-cols-12 md:items-start gap-6">
             <!-- Send SMS Card -->
             <div class="md:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div class="flex items-center gap-3 px-6 pt-6 pb-4 border-b border-slate-100">
-                    <div class="p-2 rounded-lg shrink-0" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
-                        <svg class="h-4 w-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                <div class="flex items-center justify-between px-6 pt-6 pb-4 border-b border-slate-100">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 rounded-lg shrink-0" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
+                            <svg class="h-4 w-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                        </div>
+                        <h3 class="text-base font-bold text-slate-800">Send SMS</h3>
                     </div>
-                    <h3 class="text-base font-bold text-slate-800">Send SMS</h3>
+                    <!-- Mode tabs -->
+                    <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                        <button type="button" id="tabSingle" onclick="switchSmsTab('single')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition tab-active" style="">Single</button>
+                        <button type="button" id="tabCampaign" onclick="switchSmsTab('campaign')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-500">Bulk SMS Campaign</button>
+                    </div>
                 </div>
+                <!-- Single SMS Panel -->
+                <div id="singleSmsPanel">
                 <form id="sendSmsForm" class="p-6 space-y-5">
                     <div>
                         <label for="recipient" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">Recipient Phone Number(s)</label>
@@ -186,6 +195,81 @@ $unique = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
                         Send SMS
                     </button>
                 </form>
+                </div><!-- /singleSmsPanel -->
+
+                <!-- CSV Campaign Panel -->
+                <div id="campaignPanel" class="hidden p-6 space-y-5">
+                    <!-- Step 1: Upload CSV -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">Upload Contacts CSV</label>
+                        <label id="csvDropZone" for="csvFileInput" class="flex flex-col items-center justify-center gap-2 w-full border-2 border-dashed border-slate-300 rounded-xl p-6 cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition">
+                            <svg class="w-8 h-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            <span id="csvDropLabel" class="text-sm text-slate-500">Click to select a CSV file, or drag &amp; drop here</span>
+                            <span class="text-xs text-slate-400">One phone number per row in the first column. Max <?php echo number_format((int)MAX_RECIPIENTS); ?> numbers.</span>
+                            <input type="file" id="csvFileInput" accept=".csv,text/csv,text/plain" class="hidden">
+                        </label>
+                        <!-- Preview -->
+                        <div id="csvPreviewBox" class="hidden mt-3 p-3 rounded-xl border border-emerald-200 bg-emerald-50">
+                            <p class="text-xs font-bold text-emerald-700 mb-1" id="csvCountText">0 numbers loaded</p>
+                            <p class="text-xs text-emerald-600" id="csvPreviewNumbers"></p>
+                        </div>
+                        <div id="csvErrorBox" class="hidden mt-3 p-3 rounded-xl border border-red-200 bg-red-50">
+                            <p class="text-xs text-red-700" id="csvErrorText"></p>
+                        </div>
+                    </div>
+
+                    <!-- Sender ID -->
+                    <div>
+                        <label for="campaignSenderId" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">Sender ID</label>
+                        <input type="text" id="campaignSenderId" name="sender_id"
+                            class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:border-transparent transition"
+                            placeholder="Enter sender ID"
+                            value="<?php echo htmlspecialchars($sender_id); ?>">
+                    </div>
+
+                    <!-- Message -->
+                    <div>
+                        <label for="campaignMessage" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">Campaign Message</label>
+                        <textarea id="campaignMessage" rows="4" required
+                            class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:border-transparent transition"
+                            placeholder="Type your campaign message here..."></textarea>
+                        <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                            <span id="campaignCharCount" class="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">0 / <?php echo MAX_SMS_LENGTH; ?> chars</span>
+                            <span id="campaignUnitCount" class="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">Units/msg: 0</span>
+                            <span id="campaignTotalUnits" class="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">Total units: 0</span>
+                            <label class="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                                <input type="checkbox" id="campaignUnicode" class="form-checkbox rounded">
+                                <span>Unicode</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Cost summary -->
+                    <div id="campaignCostSummary" class="hidden p-4 rounded-xl border border-blue-100 bg-blue-50">
+                        <p class="text-xs font-bold text-blue-700 mb-1">Campaign Cost Estimate</p>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2">
+                            <div><p class="text-[10px] font-bold text-blue-500 uppercase tracking-wide">Recipients</p><p id="costRecipients" class="text-sm font-bold text-blue-800">—</p></div>
+                            <div><p class="text-[10px] font-bold text-blue-500 uppercase tracking-wide">Units/msg</p><p id="costUnitsPerMsg" class="text-sm font-bold text-blue-800">—</p></div>
+                            <div><p class="text-[10px] font-bold text-blue-500 uppercase tracking-wide">Total Units</p><p id="costTotalUnits" class="text-sm font-bold text-blue-800">—</p></div>
+                            <div><p class="text-[10px] font-bold text-blue-500 uppercase tracking-wide">Est. Cost (MWK)</p><p id="costMwk" class="text-sm font-bold text-blue-800">—</p></div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <button type="button" id="sendCampaignBtn"
+                            class="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-white text-sm font-bold shadow-lg transition-all hover:-translate-y-0.5 disabled:opacity-60 disabled:cursor-not-allowed"
+                            style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                            Send Campaign
+                        </button>
+                        <span id="campaignStatusText" class="text-sm text-slate-500"></span>
+                    </div>
+
+                    <!-- Result banner -->
+                    <div id="campaignResultBanner" class="hidden p-4 rounded-xl border">
+                        <p id="campaignResultText" class="text-sm font-semibold"></p>
+                    </div>
+                </div><!-- /campaignPanel -->
             </div>
 
             <!-- Balance Card -->
@@ -311,57 +395,6 @@ $unique = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
                 <p class="text-slate-400 text-sm p-4">Loading vouchers…</p>
             </div>
         </div>
-
-        <!-- Generate Voucher Modal --
-        <div id="genVoucherBackdrop" class="fixed inset-0 bg-black/30 backdrop-blur-sm hidden z-40"></div>
-        <div id="genVoucherModal" class="fixed inset-0 hidden z-50 flex items-center justify-center p-4">
-            <div class="bg-white/80 backdrop-blur-lg rounded-2xl border border-white/20 shadow-2xl w-full max-w-sm">
-                <div class="flex items-center justify-between p-4 border-b">
-                    <h3 class="text-lg font-semibold">Generate Voucher</h3>
-                    <button id="genVoucherClose" type="button" class="text-gray-500 hover:text-gray-700" aria-label="Close">✕</button>
-                </div>
-                <form id="genVoucherForm" class="p-4 space-y-4">
-                    <div>
-                        <label for="genVoucherAmount" class="block text-sm text-gray-700 mb-1">Amount (MWK)</label>
-                        <input type="number" step="1" min="1" id="genVoucherAmount" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent" placeholder="e.g. 1000" required>
-                    </div>
-                    <div id="genVoucherResult" class="hidden p-3 rounded-xl bg-green-50 border border-green-200">
-                        <p class="text-sm text-green-800 mb-1">Voucher Generated!</p>
-                        <p class="text-lg font-bold text-green-900" id="genVoucherCode">—</p>
-                        <p class="text-xs text-green-700 mt-1">Use the Redeem button in the table below to apply this voucher.</p>
-                    </div>
-                    <div id="genVoucherError" class="hidden p-3 rounded-xl bg-red-50 border border-red-200">
-                        <p class="text-sm text-red-800" id="genVoucherErrorMsg">—</p>
-                    </div>
-                    <div class="flex justify-end gap-2">
-                        <button type="button" class="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300" onclick="document.getElementById('genVoucherClose').click()">Cancel</button>
-                        <button type="submit" id="genVoucherSubmitBtn" class="px-4 py-2 rounded-lg btn-primary shadow-lg shadow-indigo-200">Generate</button>
-                    </div>
-                </form>
-            </div>
-        </div>-->
-
-        <!-- Redeem Confirm Modal --
-        <div id="redeemBackdrop" class="fixed inset-0 bg-black/30 backdrop-blur-sm hidden z-40"></div>
-        <div id="redeemModal" class="fixed inset-0 hidden z-50 flex items-center justify-center p-4">
-            <div class="bg-white/80 backdrop-blur-lg rounded-2xl border border-white/20 shadow-2xl w-full max-w-sm">
-                <div class="flex items-center justify-between p-4 border-b">
-                    <h3 class="text-lg font-semibold">Redeem Voucher</h3>
-                    <button id="redeemClose" type="button" class="text-gray-500 hover:text-gray-700" aria-label="Close">✕</button>
-                </div>
-                <div class="p-4 space-y-3">
-                    <p class="text-sm text-gray-700">Are you sure you want to redeem voucher:</p>
-                    <p class="text-lg font-bold text-custom-primary" id="redeemVoucherCode">—</p>
-                    <p class="text-sm text-gray-500">Amount: <span id="redeemVoucherAmount">—</span></p>
-                    <div id="redeemResult" class="hidden"></div>
-                    <div class="flex justify-end gap-2">
-                        <button type="button" class="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300" onclick="document.getElementById('redeemClose').click()">Cancel</button>
-                        <button type="button" id="redeemConfirmBtn" class="px-4 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-200">Redeem</button>
-                    </div>
-                </div>
-            </div>
-        </div>-->
-
         <script>
         (function(){
             function loadVouchers(){
@@ -1374,6 +1407,222 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    // ── CSV Campaign ─────────────────────────────────────────────────────
+    let csvParsedNumbers = [];
+
+    function updateCampaignCost() {
+        const isUni   = document.getElementById('campaignUnicode').checked;
+        const segLen  = isUni ? 70 : <?php echo (int)MAX_SMS_LENGTH; ?>;
+        const msg     = (document.getElementById('campaignMessage').value || '');
+        const len     = msg.length;
+        const upm     = len === 0 ? 0 : Math.ceil(len / segLen);
+        const total   = csvParsedNumbers.length * upm;
+        const cost    = total * <?php echo (int)DEFAULT_SMS_RATE; ?>;
+
+        document.getElementById('campaignCharCount').textContent  = len + ' / <?php echo (int)MAX_SMS_LENGTH; ?> chars';
+        document.getElementById('campaignUnitCount').textContent  = 'Units/msg: ' + upm;
+        document.getElementById('campaignTotalUnits').textContent = 'Total units: ' + total;
+
+        const box = document.getElementById('campaignCostSummary');
+        if (csvParsedNumbers.length > 0 && len > 0) {
+            box.classList.remove('hidden');
+            document.getElementById('costRecipients').textContent = csvParsedNumbers.length.toLocaleString();
+            document.getElementById('costUnitsPerMsg').textContent = upm;
+            document.getElementById('costTotalUnits').textContent  = total.toLocaleString();
+            document.getElementById('costMwk').textContent         = 'MK ' + cost.toLocaleString();
+        } else {
+            box.classList.add('hidden');
+        }
+    }
+
+    const csvFileInput = document.getElementById('csvFileInput');
+    if (csvFileInput) {
+        csvFileInput.addEventListener('change', function () {
+            const file = this.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const lines   = e.target.result.split(/\r?\n/);
+                const parsed  = [];
+                const seen    = new Set();
+                const MAX_REC = <?php echo (int)MAX_RECIPIENTS; ?>;
+                for (const line of lines) {
+                    if (parsed.length >= MAX_REC) break;
+                    const col = line.split(',')[0].trim().replace(/[^0-9+]/g, '');
+                    if (col.length < 7) continue;
+                    if (!/^\+?\d{7,}$/.test(col)) continue;
+                    if (seen.has(col)) continue;
+                    seen.add(col);
+                    parsed.push(col);
+                }
+
+                const previewBox  = document.getElementById('csvPreviewBox');
+                const errorBox    = document.getElementById('csvErrorBox');
+                const dropLabel   = document.getElementById('csvDropLabel');
+                const dropZone    = document.getElementById('csvDropZone');
+
+                if (parsed.length === 0) {
+                    errorBox.querySelector('#csvErrorText').textContent = 'No valid phone numbers found. Ensure numbers are in the first column.';
+                    errorBox.classList.remove('hidden');
+                    previewBox.classList.add('hidden');
+                    csvParsedNumbers = [];
+                    dropZone.classList.remove('border-emerald-400', 'bg-emerald-50');
+                } else {
+                    errorBox.classList.add('hidden');
+                    previewBox.classList.remove('hidden');
+                    const countText = parsed.length === MAX_REC
+                        ? parsed.length.toLocaleString() + ' numbers loaded (limit reached)'
+                        : parsed.length.toLocaleString() + ' number' + (parsed.length > 1 ? 's' : '') + ' loaded';
+                    document.getElementById('csvCountText').textContent   = countText;
+                    const preview = parsed.slice(0, 5).join(', ') + (parsed.length > 5 ? ', ...' : '');
+                    document.getElementById('csvPreviewNumbers').textContent = preview;
+                    csvParsedNumbers = parsed;
+                    dropLabel.textContent = file.name;
+                    dropZone.classList.add('border-emerald-400', 'bg-emerald-50');
+                }
+                updateCampaignCost();
+            };
+            reader.readAsText(file);
+        });
+    }
+
+    // Drag-and-drop on drop zone
+    const csvDropZone = document.getElementById('csvDropZone');
+    if (csvDropZone) {
+        ['dragenter','dragover'].forEach(evt => {
+            csvDropZone.addEventListener(evt, function (e) {
+                e.preventDefault();
+                csvDropZone.classList.add('border-blue-400', 'bg-blue-50');
+            });
+        });
+        ['dragleave','drop'].forEach(evt => {
+            csvDropZone.addEventListener(evt, function (e) {
+                e.preventDefault();
+                csvDropZone.classList.remove('border-blue-400', 'bg-blue-50');
+            });
+        });
+        csvDropZone.addEventListener('drop', function (e) {
+            e.preventDefault();
+            const file = e.dataTransfer && e.dataTransfer.files[0];
+            if (file && csvFileInput) {
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                csvFileInput.files = dt.files;
+                csvFileInput.dispatchEvent(new Event('change'));
+            }
+        });
+    }
+
+    const campaignMsgEl = document.getElementById('campaignMessage');
+    const campaignUniEl = document.getElementById('campaignUnicode');
+    if (campaignMsgEl) campaignMsgEl.addEventListener('input', updateCampaignCost);
+    if (campaignUniEl) campaignUniEl.addEventListener('change', updateCampaignCost);
+
+    const sendCampaignBtn = document.getElementById('sendCampaignBtn');
+    if (sendCampaignBtn) {
+        sendCampaignBtn.addEventListener('click', function () {
+            const msg      = (campaignMsgEl.value || '').trim();
+            const senderId = (document.getElementById('campaignSenderId').value || '').trim();
+            const unicode  = campaignUniEl && campaignUniEl.checked;
+            const file     = csvFileInput && csvFileInput.files[0];
+
+            if (!file) {
+                window.showToast('error', 'No CSV', 'Please upload a CSV file first.', 5000);
+                return;
+            }
+            if (csvParsedNumbers.length === 0) {
+                window.showToast('error', 'No Numbers', 'No valid numbers found in the uploaded CSV.', 5000);
+                return;
+            }
+            if (!msg) {
+                window.showToast('error', 'Empty Message', 'Please enter a campaign message.', 5000);
+                return;
+            }
+
+            const statusText    = document.getElementById('campaignStatusText');
+            const resultBanner  = document.getElementById('campaignResultBanner');
+            const resultText    = document.getElementById('campaignResultText');
+
+            sendCampaignBtn.disabled = true;
+            if (statusText) statusText.textContent = 'Sending campaign...';
+            resultBanner.classList.add('hidden');
+
+            const fd = new FormData();
+            fd.append('csv_file', file);
+            fd.append('message', msg);
+            if (senderId) fd.append('sender_id', senderId);
+            if (unicode)  fd.append('unicode', '1');
+
+            fetch('/sms-gateway/api/send_sms_campaign.php', { method: 'POST', body: fd })
+            .then(r => r.json())
+            .then(data => {
+                sendCampaignBtn.disabled = false;
+                if (statusText) statusText.textContent = '';
+                resultBanner.classList.remove('hidden');
+
+                if (data.success) {
+                    resultBanner.className = 'p-4 rounded-xl border border-emerald-200 bg-emerald-50';
+                    resultText.className   = 'text-sm font-semibold text-emerald-700';
+                    resultText.textContent = data.message +
+                        ' (' + data.units + ' unit' + (data.units > 1 ? 's' : '') + ' used, MK ' + (data.cost || 0).toLocaleString() + ')';
+
+                    // Update balance
+                    const balEl = document.getElementById('smsBalanceValue');
+                    if (balEl && data.new_balance !== undefined) {
+                        balEl.textContent = parseInt(data.new_balance, 10).toLocaleString();
+                    }
+                    window.showToast('success', 'Campaign Sent!', data.message, 6000);
+                } else {
+                    resultBanner.className = 'p-4 rounded-xl border border-red-200 bg-red-50';
+                    resultText.className   = 'text-sm font-semibold text-red-700';
+                    resultText.textContent = data.message || 'Campaign failed.';
+                    window.showToast('error', 'Campaign Failed', data.message || 'Unknown error', 8000);
+                }
+            })
+            .catch(err => {
+                sendCampaignBtn.disabled = false;
+                if (statusText) statusText.textContent = '';
+                console.error('Campaign error:', err);
+                window.showToast('error', 'Network Error', 'Could not reach the server.', 8000);
+            });
+        });
+    }
+
+});
+
+// ── Tab switcher (global) ─────────────────────────────────────────────────
+function switchSmsTab(mode) {
+    const single   = document.getElementById('singleSmsPanel');
+    const campaign = document.getElementById('campaignPanel');
+    const tSingle  = document.getElementById('tabSingle');
+    const tCampaign = document.getElementById('tabCampaign');
+
+    const activeClass   = ['bg-white', 'shadow', 'text-slate-800'];
+    const inactiveClass = ['text-slate-500'];
+
+    if (mode === 'single') {
+        single.classList.remove('hidden');
+        campaign.classList.add('hidden');
+        tSingle.classList.add(...activeClass);
+        tSingle.classList.remove(...inactiveClass);
+        tCampaign.classList.remove(...activeClass);
+        tCampaign.classList.add(...inactiveClass);
+    } else {
+        campaign.classList.remove('hidden');
+        single.classList.add('hidden');
+        tCampaign.classList.add(...activeClass);
+        tCampaign.classList.remove(...inactiveClass);
+        tSingle.classList.remove(...activeClass);
+        tSingle.classList.add(...inactiveClass);
+    }
+}
+// initialise active tab styling
+document.addEventListener('DOMContentLoaded', function () {
+    const tSingle = document.getElementById('tabSingle');
+    if (tSingle) {
+        tSingle.classList.add('bg-white', 'shadow', 'text-slate-800');
+        tSingle.classList.remove('text-slate-500');
+    }
 });
 </script>
 

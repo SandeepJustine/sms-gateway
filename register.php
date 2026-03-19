@@ -61,18 +61,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <div class="flex min-h-full">
         <div class="relative hidden w-0 flex-1 lg:block">
-            <div class="absolute inset-0 bg-gradient-to-br from-indigo-600 via-blue-700 to-slate-900">
+            <div class="absolute inset-0 bg-slate-900 to-slate-900">
                 <div class="absolute top-20 left-20 w-64 h-64 bg-white/10 rounded-full blur-3xl animate-float"></div>
                 <div class="absolute bottom-20 right-20 w-96 h-96 bg-indigo-500/20 rounded-full blur-3xl animate-float" style="animation-delay: 2s;"></div>
                 
                 <div class="relative flex h-full flex-col justify-center px-20 text-white">
                     <div class="flex items-center gap-3 mb-10">
-                         <div class="h-12 w-12 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center shadow-2xl">
-                            <svg class="h-7 w-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-                            </svg>
-                        </div>
-                        <h1 class="text-3xl font-bold tracking-tight">Tech265</h1>
+                        <img src="assets/uploads/mainlogo.png" alt="Tech265 Logo" class="h-14 w-auto">
                     </div>
 
                     <h2 class="text-4xl font-extrabold leading-tight mb-6">
@@ -174,7 +169,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         </div>
 
                         <div>
-                            <button type="submit" id="submitBtn" class="flex w-full justify-center rounded-lg bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all active:scale-[0.98]">
+                            <button type="submit" id="submitBtn" class="flex w-full justify-center rounded-lg bg-slate-900 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all active:scale-[0.98]">
                                 <span id="btnText">Create Account</span>
                                 <svg id="loader" class="hidden animate-spin ml-2 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>

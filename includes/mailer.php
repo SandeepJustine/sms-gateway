@@ -39,6 +39,7 @@ function send_transaction_email(array $params): bool
     // Skip silently if no SMTP password is configured (avoids spam on dev)
     if (empty($cfg['smtp_password'])) {
         error_log('[mailer] Skipping email — smtp_password not configured in config/mail.php');
+        if (function_exists('gateway_log')) gateway_log('mailer.skip', ['reason' => 'smtp_password not configured', 'type' => $params['type'] ?? '', 'user_email' => $params['user_email'] ?? '']);
         return false;
     }
 
@@ -116,8 +117,10 @@ function send_transaction_email(array $params): bool
             $mail->AltBody = build_transaction_email_text($params, $typeLabel, $date);
 
             $mail->send();
+            if (function_exists('gateway_log')) gateway_log('mailer.sent', ['to' => $recipient['email'], 'subject' => $subject, 'type' => $type, 'reference' => $reference]);
         } catch (MailerException $e) {
             error_log('[mailer] Failed to send to ' . $recipient['email'] . ': ' . $e->getMessage());
+            if (function_exists('gateway_log')) gateway_log('mailer.error', ['to' => $recipient['email'], 'error' => $e->getMessage(), 'type' => $type, 'reference' => $reference]);
             $allOk = false;
         }
     }

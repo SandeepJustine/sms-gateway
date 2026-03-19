@@ -119,6 +119,16 @@ try {
 
         // Determine which local reference to update: prefer provided chargeId, otherwise try provider fields, otherwise traceId
         $updateRef = $chargeId ?: ($dataResp['data']['transaction']['ref_id'] ?? $dataResp['data']['transaction']['charge_id'] ?? $traceId);
+
+        // Dedup guard: read current status BEFORE updating so we know if this was already credited
+        $alreadyCompleted = false;
+        $prevStmt = $pdo->prepare('SELECT status FROM payment_requests WHERE reference_number = ? AND user_id = ? LIMIT 1');
+        $prevStmt->execute([$updateRef, $_SESSION['user_id']]);
+        $prevRow = $prevStmt->fetch(PDO::FETCH_ASSOC);
+        if ($prevRow && $prevRow['status'] === 'completed') {
+            $alreadyCompleted = true;
+        }
+
         $upd = $pdo->prepare('UPDATE payment_requests SET provider_response = ?, status = ? WHERE reference_number = ? AND user_id = ?');
         $upd->execute([json_encode($dataResp), $isSuccess ? 'completed' : 'pending', $updateRef, $_SESSION['user_id']]);
     } catch (Exception $e) {
@@ -126,6 +136,13 @@ try {
     }
 
     if ($isSuccess) {
+        // If this charge was already credited in a previous call, return early to prevent duplicate credit
+        if (!empty($alreadyCompleted)) {
+            $receiptUrl = 'api/payment_receipt_pdf.php?reference=' . urlencode($updateRef ?: $chargeId);
+            gateway_log('paychangu.payment.verify.duplicate', ['charge_id' => $chargeId, 'updateRef' => $updateRef]);
+            echo json_encode(['success' => true, 'status' => 'completed', 'message' => 'Payment already credited.', 'already_credited' => true, 'receipt' => $receiptUrl]);
+            exit;
+        }
         // Generate voucher using admin API key, then redeem using user's API key
         $hostingResult = null;
         try {

@@ -107,7 +107,7 @@
                           <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
                           <span class="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
                         </span>
-                        System Operational
+                        Tech265 SMS Gateway is live!
                     </div>
                     <h1 class="text-4xl sm:text-5xl lg:text-6xl font-bold text-white leading-tight tracking-tight">
                         Reliable SMS infrastructure for <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-white">modern teams.</span>
@@ -394,7 +394,7 @@
             <div class="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
                 <div class="col-span-1 md:col-span-2">
                     <div class="flex items-center gap-3">
-                        <img src="assets/uploads/logo_user_1_1770377103.png" alt="Tech265 Bulk SMS" class="h-8 w-auto object-contain" />
+                        <img src="assets/uploads/mainlogo.png" alt="Tech265 Bulk SMS" class="h-8 w-auto object-contain" />
                     </div>
                     <p class="text-sm text-slate-400 mt-4 max-w-xs">Connecting businesses to customers across Africa with reliable, scalable SMS infrastructure.</p>
                 </div>
