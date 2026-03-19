@@ -128,12 +128,12 @@ $masked_api = mask_api_key($api_key);
 
                         <div id="walletInstructions" class="space-y-2">
                             <div data-wallet="airtel" class="instr-panel hidden p-4 rounded-xl border border-blue-100 bg-blue-50">
-                                <p class="text-sm font-semibold text-blue-800 mb-1">Airtel Money Instructions</p>
-                                <p class="text-sm text-blue-700">Open Airtel Money → Choose "Send Money" → Enter the account number displayed above → Confirm and enter reference.</p>
+                                <p class="text-sm font-semibold text-blue-800 mb-1">Airtel Money</p>
+                                <p class="text-sm text-blue-700">A payment prompt will be sent to your phone. Check your phone and enter your Airtel Money PIN to complete the transaction.</p>
                             </div>
                             <div data-wallet="tnm" class="instr-panel hidden p-4 rounded-xl border border-indigo-100 bg-indigo-50">
-                                <p class="text-sm font-semibold text-indigo-800 mb-1">TNM M-Pamba Instructions</p>
-                                <p class="text-sm text-indigo-700">Open M-Pamba → Select "Pay" → Use the provided timed account number → Complete the transfer and use the reference shown.</p>
+                                <p class="text-sm font-semibold text-indigo-800 mb-1">TNM M-Pamba</p>
+                                <p class="text-sm text-indigo-700">A payment prompt will be sent to your phone. Check your phone and enter your M-Pamba PIN to complete the transaction.</p>
                             </div>
                         </div>
                     </div>
@@ -237,6 +237,26 @@ $masked_api = mask_api_key($api_key);
         </div>
     </div>
 
+    <!-- Payment Success Banner -->
+    <div id="paymentSuccessBanner" class="hidden rounded-2xl overflow-hidden shadow-lg">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 px-6 py-5" style="background: linear-gradient(135deg, #065f46 0%, #059669 100%);">
+            <div class="flex items-center gap-4">
+                <div class="flex-shrink-0 w-12 h-12 rounded-full bg-white/20 flex items-center justify-center">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                </div>
+                <div>
+                    <p class="text-white font-extrabold text-lg leading-tight">Payment Successful!</p>
+                    <p id="successBannerDetail" class="text-white/75 text-sm mt-0.5">Your SMS credits have been topped up.</p>
+                </div>
+            </div>
+            <a id="successDownloadReceiptBtn" href="#" download
+               class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white text-emerald-700 font-bold text-sm shadow-md hover:bg-emerald-50 transition hover:-translate-y-0.5 active:scale-95 whitespace-nowrap">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+                Download PDF Receipt
+            </a>
+        </div>
+    </div>
+
     <!-- RTP Payment Details -->
     <div id="rtpDetailsCard" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="flex items-center gap-3 px-6 pt-5 pb-4 border-b border-slate-100">
@@ -251,7 +271,7 @@ $masked_api = mask_api_key($api_key);
         <div class="p-6 space-y-5">
             <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div class="p-4 rounded-xl border border-slate-100 bg-slate-50">
-                    <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-1">Account Number</p>
+                    <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-1">Mobile Reference Number</p>
                     <div class="flex items-center gap-2">
                         <p id="rtpTAN" class="text-lg font-bold text-custom-primary font-mono">—</p>
                         <button id="copyTANBtn" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-xs text-slate-600 hover:bg-slate-100 transition">Copy</button>
@@ -284,12 +304,128 @@ $masked_api = mask_api_key($api_key);
                     <pre id="userHostingRaw" class="text-xs p-3 bg-slate-800 text-slate-100 rounded-xl overflow-x-auto" style="max-height:200px;">—</pre>
                 </div>
             </div>
-            <div class="flex items-center gap-3 pt-1">
+            <div class="flex items-center gap-3 pt-1 flex-wrap">
                 <button id="rtpCheckStatusBtn" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-white text-sm font-semibold transition hover:-translate-y-0.5" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                     Check Status Now
                 </button>
                 <span id="rtpStatusText" class="text-sm text-slate-500">Awaiting payment confirmation…</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bank Transfer Payment Instructions Card -->
+    <div id="bankTransferCard" class="hidden bg-white rounded-2xl border border-emerald-200 shadow-lg overflow-hidden">
+        <!-- Header -->
+        <div class="px-6 pt-5 pb-4 border-b border-emerald-200" style="background: linear-gradient(135deg, #065f46 0%, #059669 100%);">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 rounded-xl bg-white/20">
+                    <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-white">Complete Your Bank Transfer</h3>
+                    <p class="text-xs text-white/70 mt-0.5">Transfer funds to the virtual account below to activate your SMS credits</p>
+                </div>
+                <div class="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/20">
+                    <span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
+                    <span class="text-xs font-semibold text-white">Awaiting Payment</span>
+                </div>
+            </div>
+        </div>
+        <div class="p-6 space-y-5">
+            <!-- Prominent Account Number -->
+            <div class="rounded-2xl p-5 border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 text-center">
+                <p class="text-[11px] font-bold text-emerald-600 uppercase tracking-widest mb-2">Virtual Account Number</p>
+                <div class="flex items-center justify-center gap-3 flex-wrap">
+                    <span id="btcAccountNumber" class="text-3xl md:text-4xl font-extrabold text-emerald-800 tracking-widest font-mono">—</span>
+                    <button id="btcCopyAccountBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 active:scale-95 transition shadow-md">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        Copy Number
+                    </button>
+                </div>
+                <p id="btcCopyMsg" class="text-xs font-semibold text-emerald-600 mt-2 hidden">✓ Copied to clipboard!</p>
+            </div>
+
+            <!-- Details Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="p-3.5 rounded-xl border border-slate-100 bg-slate-50">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Bank Name</p>
+                    <p id="btcBankName" class="text-sm font-bold text-slate-700">—</p>
+                </div>
+                <div class="p-3.5 rounded-xl border border-slate-100 bg-slate-50">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Account Name</p>
+                    <p id="btcAccountName" class="text-sm font-semibold text-slate-700 leading-tight">—</p>
+                </div>
+                <div class="p-3.5 rounded-xl border border-emerald-100 bg-emerald-50">
+                    <p class="text-[10px] font-bold text-emerald-500 uppercase tracking-wide mb-1">Amount (MWK)</p>
+                    <p id="btcAmount" class="text-sm font-extrabold text-emerald-700">—</p>
+                </div>
+                <div class="p-3.5 rounded-xl border border-slate-100 bg-slate-50">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Reference ID</p>
+                    <div class="flex items-center gap-1 mt-0.5">
+                        <p id="btcReference" class="text-xs font-semibold text-slate-700 font-mono truncate flex-1">—</p>
+                        <button id="btcCopyRefBtn" type="button" class="shrink-0 px-1.5 py-0.5 rounded-md bg-slate-200 text-[10px] font-bold text-slate-600 hover:bg-slate-300 transition">Copy</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Expiry / Countdown -->
+            <div class="flex items-center gap-3 p-4 rounded-xl border border-amber-200 bg-amber-50">
+                <svg class="w-5 h-5 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <div class="flex-1">
+                    <p class="text-xs font-bold text-amber-700 uppercase tracking-wide">Account Expires</p>
+                    <p id="btcExpiry" class="text-sm font-semibold text-amber-800 mt-0.5">—</p>
+                </div>
+                <div id="btcCountdown" class="text-right hidden">
+                    <p class="text-[10px] font-bold text-amber-600 uppercase tracking-wide">Time Remaining</p>
+                    <p id="btcCountdownValue" class="text-xl font-extrabold text-amber-700 font-mono tabular-nums">—</p>
+                </div>
+            </div>
+
+            <!-- Step-by-step Instructions -->
+            <div class="p-4 rounded-xl border border-blue-100 bg-blue-50">
+                <p class="text-sm font-bold text-blue-900 mb-3 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                    How to complete your payment
+                </p>
+                <ol class="space-y-2.5 text-sm text-blue-800">
+                    <li class="flex gap-2.5 items-start">
+                        <span class="shrink-0 w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center mt-0.5">1</span>
+                        <span>Log in to your <strong id="btcStepBankName">bank</strong> mobile app or any other banking portal.</span>
+                    </li>
+                    <li class="flex gap-2.5 items-start">
+                        <span class="shrink-0 w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center mt-0.5">2</span>
+                        <span>Go to <strong>Fund Transfer</strong> → <strong>Inter-bank Transfer</strong> or <strong>Send Money</strong>.</span>
+                    </li>
+                    <li class="flex gap-2.5 items-start">
+                        <span class="shrink-0 w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center mt-0.5">3</span>
+                        <span>Enter account number <strong id="btcStepAcctNo" class="font-mono bg-blue-100 px-1 rounded">—</strong> and beneficiary name <strong id="btcStepAcctName">—</strong>.</span>
+                    </li>
+                    <li class="flex gap-2.5 items-start">
+                        <span class="shrink-0 w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center mt-0.5">4</span>
+                        <span>Enter the exact amount: <strong id="btcStepAmount" class="text-blue-900">—</strong> <strong>MWK</strong>.</span>
+                    </li>
+                    <li class="flex gap-2.5 items-start">
+                        <span class="shrink-0 w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center mt-0.5">5</span>
+                        <span>Use reference: <strong id="btcStepRef" class="font-mono bg-blue-100 px-1 rounded">—</strong> and confirm the transfer.</span>
+                    </li>
+                    <li class="flex gap-2.5 items-start">
+                        <span class="shrink-0 w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center mt-0.5">6</span>
+                        <span>Click <strong>Check Payment Status</strong> below after completing the transfer.</span>
+                    </li>
+                </ol>
+            </div>
+
+            <!-- Status Check -->
+            <div class="flex items-center gap-3 pt-1 flex-wrap">
+                <button id="btcCheckStatusBtn" type="button" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-white text-sm font-bold shadow-md transition hover:-translate-y-0.5 active:scale-95" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    Check Payment Status
+                </button>
+                <span id="btcStatusText" class="text-sm text-slate-500 flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>
+                    Awaiting transfer confirmation…
+                </span>
             </div>
         </div>
     </div>
@@ -399,6 +535,27 @@ $masked_api = mask_api_key($api_key);
 </div>
 
 <script>
+// ---- Restore success banner after reload ----
+(function(){
+    const receipt = sessionStorage.getItem('pendingReceipt');
+    const qty     = sessionStorage.getItem('pendingReceiptQty');
+    if (!receipt) return;
+    // Wait for DOM ready (script is in body so DOM is available)
+    const banner = document.getElementById('paymentSuccessBanner');
+    const dlBtn  = document.getElementById('successDownloadReceiptBtn');
+    const detail = document.getElementById('successBannerDetail');
+    if (dlBtn)  dlBtn.href = receipt;
+    if (detail && qty) detail.textContent = Number(qty).toLocaleString() + ' SMS credits have been added to your account.';
+    if (banner) { banner.classList.remove('hidden'); banner.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    // Clear only after download is triggered
+    if (dlBtn) {
+        dlBtn.addEventListener('click', function(){
+            sessionStorage.removeItem('pendingReceipt');
+            sessionStorage.removeItem('pendingReceiptQty');
+        }, { once: true });
+    }
+})();
+
 // Pricing
 const RATE = <?php echo (float)DEFAULT_SMS_RATE; ?>;
 function updatePurchaseEstimates(){
@@ -516,44 +673,72 @@ document.addEventListener('DOMContentLoaded', function(){
             });
             const data = await r.json();
             if (data.success) {
-                // Show RTP/details with customer instruction
-                const card = document.getElementById('rtpDetailsCard');
-                card.classList.remove('hidden');
-                // Extract provider reference/charge id and handle bank-specific response
-                const providerRef = (data.reference) || (data.data && (data.data.charge_id || data.data.ref_id || data.data.ref)) || '';
-                if (method === 'bank' && data.data && data.data.payment_account_details) {
-                    const acct = data.data.payment_account_details;
-                    const txn = data.data.transaction || {};
-                    const chargeId = txn.charge_id || txn.ref_id || txn.ref || providerRef;
-                    document.getElementById('rtpTAN').textContent = acct.account_number || chargeId || '—';
-                    document.getElementById('rtpExpiry').textContent = acct.account_expiration_timestamp ? new Date(acct.account_expiration_timestamp * 1000).toLocaleString() : '';
-                    document.getElementById('rtpReference').textContent = chargeId || '—';
-                    let instruction = 'Bank transfer details: ';
-                    instruction += (acct.bank_name ? acct.bank_name + ' — ' : '');
-                    instruction += (acct.account_number ? 'Account: ' + acct.account_number + ' — ' : '');
-                    instruction += (acct.account_name ? 'Name: ' + acct.account_name + '. ' : '');
-                    instruction += 'Use reference: ' + (chargeId || referenceNumber || '') + '.';
-                    document.getElementById('rtpInstructionText').textContent = instruction;
-                    card.dataset.reference = chargeId || providerRef || '';
-                    card.dataset.trace_id = (data.data.transaction && data.data.transaction.trace_id) ? data.data.transaction.trace_id : '';
-                    document.getElementById('rtpBank').textContent = acct.bank_name || '—';
-                    document.getElementById('rtpAccountName').textContent = acct.account_name || '—';
+                // Normalise nested PayChangu response: our PHP wraps it as {success,data:<paychangu_raw>}
+                // PayChangu raw: {status,message,data:{payment_account_details,transaction}}
+                const providerPayload = (data.data && data.data.data) ? data.data.data : (data.data || {});
+                const acctDetails = providerPayload.payment_account_details || null;
+                const txn = providerPayload.transaction || {};
+                const providerRef = data.reference || txn.charge_id || txn.ref_id || txn.ref || '';
+
+                if (method === 'bank' && acctDetails) {
+                    // ---- Dedicated Bank Transfer Instructions Card ----
+                    const btc = document.getElementById('bankTransferCard');
+                    btc.classList.remove('hidden');
+                    btc.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+                    const acctNo   = acctDetails.account_number || '—';
+                    const bankName = acctDetails.bank_name      || '—';
+                    const acctName = acctDetails.account_name   || '—';
+                    const expiryTs = acctDetails.account_expiration_timestamp || 0;
+                    const chargeId = txn.charge_id || txn.ref_id || providerRef || '—';
+                    const amountFmt = Number(amount).toLocaleString();
+
+                    document.getElementById('btcAccountNumber').textContent = acctNo;
+                    document.getElementById('btcBankName').textContent      = bankName;
+                    document.getElementById('btcAccountName').textContent   = acctName;
+                    document.getElementById('btcAmount').textContent        = amountFmt + ' MWK';
+                    document.getElementById('btcReference').textContent     = chargeId;
+
+                    // Step-by-step inline data
+                    document.getElementById('btcStepBankName').textContent = bankName;
+                    document.getElementById('btcStepAcctNo').textContent   = acctNo;
+                    document.getElementById('btcStepAcctName').textContent = acctName;
+                    document.getElementById('btcStepAmount').textContent   = amountFmt;
+                    document.getElementById('btcStepRef').textContent      = chargeId;
+
+                    // Expiry and countdown
+                    if (expiryTs) {
+                        const expiryDate = new Date(expiryTs * 1000);
+                        document.getElementById('btcExpiry').textContent = expiryDate.toLocaleString();
+                        document.getElementById('btcCountdown').classList.remove('hidden');
+                        startBtcCountdown(expiryTs);
+                    }
+
+                    // Store metadata for status check
+                    btc.dataset.reference   = chargeId;
+                    btc.dataset.trace_id    = txn.trace_id || '';
+                    btc.dataset.environment = env;
+                    btc.dataset.qty         = String(qty);
+                    btc.dataset.amount      = String(amount);
                 } else {
-                    document.getElementById('rtpTAN').textContent = providerRef || '—';
-                    document.getElementById('rtpExpiry').textContent = '';
+                    // ---- Generic mobile-money / fallback card ----
+                    const card = document.getElementById('rtpDetailsCard');
+                    card.classList.remove('hidden');
+                    document.getElementById('rtpTAN').textContent       = providerRef || '—';
+                    document.getElementById('rtpExpiry').textContent    = '';
                     document.getElementById('rtpReference').textContent = providerRef || '—';
-                    const instruction = providerRef ? `Please complete the mobile money flow` : `Follow the instructions from your mobile money provider to complete payment.`;
+                    const instruction = 'A payment prompt has been sent to your phone. Check your phone and enter your mobile money PIN to complete the transaction.';
                     document.getElementById('rtpInstructionText').textContent = instruction;
-                    card.dataset.reference = providerRef || '';
-                    card.dataset.trace_id = '';
-                    document.getElementById('rtpBank').textContent = '—';
+                    card.dataset.reference   = providerRef || '';
+                    card.dataset.trace_id    = txn.trace_id || '';
+                    card.dataset.environment = env;
+                    card.dataset.qty         = String(qty);
+                    card.dataset.amount      = String(amount);
+                    document.getElementById('rtpBank').textContent        = '—';
                     document.getElementById('rtpAccountName').textContent = '—';
                 }
-                // Persist details for manual status check
-                card.dataset.environment = env;
-                card.dataset.qty = String(qty);
-                card.dataset.amount = String(amount);
-                // hide loader and keep UI in instruction state
+
+                // hide loader and re-enable button
                 const purchaseLoader = document.getElementById('purchaseLoader'); if (purchaseLoader) purchaseLoader.classList.add('hidden');
                 if (globalSpinner) { globalSpinner.classList.add('hidden'); globalSpinner.setAttribute('aria-hidden','true'); }
                 purchaseBtn.disabled = false;
@@ -610,7 +795,10 @@ document.addEventListener('DOMContentLoaded', function(){
             const data = await r.json();
             if (data.success) {
                 statusText.textContent = 'Payment confirmed. Updating balance…';
-                if (data.receipt) window.open(data.receipt, '_blank');
+                if (data.receipt) {
+                    sessionStorage.setItem('pendingReceipt', data.receipt);
+                    if (qty) sessionStorage.setItem('pendingReceiptQty', qty);
+                }
 
                 // Inspect hosting results (server may include hostingmw and/or user_hosting)
                 function hostingCredited(hostRes){
@@ -651,6 +839,91 @@ document.addEventListener('DOMContentLoaded', function(){
             }
             else { statusText.textContent = 'Still awaiting payment confirmation…'; }
         } catch (e) { statusText.textContent = 'Status check failed'; }
+    });
+
+    // ---- Bank Transfer Card: countdown, copy, status check ----
+    let btcCountdownInterval = null;
+    function startBtcCountdown(expiryTs) {
+        if (btcCountdownInterval) clearInterval(btcCountdownInterval);
+        const el = document.getElementById('btcCountdownValue');
+        function tick() {
+            const diff = expiryTs - Math.floor(Date.now() / 1000);
+            if (diff <= 0) {
+                el.textContent = 'Expired';
+                el.classList.add('text-red-600');
+                clearInterval(btcCountdownInterval);
+                return;
+            }
+            const h = Math.floor(diff / 3600);
+            const m = Math.floor((diff % 3600) / 60);
+            const s = diff % 60;
+            el.textContent = (h > 0 ? String(h).padStart(2,'0') + ':' : '')
+                           + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+        }
+        tick();
+        btcCountdownInterval = setInterval(tick, 1000);
+    }
+
+    // Copy account number
+    const btcCopyAccountBtn = document.getElementById('btcCopyAccountBtn');
+    btcCopyAccountBtn && btcCopyAccountBtn.addEventListener('click', async function() {
+        const val = document.getElementById('btcAccountNumber').textContent.trim();
+        try {
+            await navigator.clipboard.writeText(val);
+            const msg = document.getElementById('btcCopyMsg');
+            msg.classList.remove('hidden');
+            setTimeout(() => msg.classList.add('hidden'), 2500);
+        } catch(e) { alert('Copy failed – please copy manually: ' + val); }
+    });
+
+    // Copy reference
+    const btcCopyRefBtn = document.getElementById('btcCopyRefBtn');
+    btcCopyRefBtn && btcCopyRefBtn.addEventListener('click', async function() {
+        const val = document.getElementById('btcReference').textContent.trim();
+        try {
+            await navigator.clipboard.writeText(val);
+            this.textContent = 'Copied!';
+            setTimeout(() => { this.textContent = 'Copy'; }, 1800);
+        } catch(e) { alert('Copy failed'); }
+    });
+
+    // Check payment status for bank transfer card
+    const btcCheckStatusBtn = document.getElementById('btcCheckStatusBtn');
+    btcCheckStatusBtn && btcCheckStatusBtn.addEventListener('click', async function() {
+        const btc = document.getElementById('bankTransferCard');
+        const ref = btc.dataset.reference || '';
+        const qty = parseInt(btc.dataset.qty || '0', 10) || 0;
+        const amount = parseFloat(btc.dataset.amount || '0') || 0;
+        const statusText = document.getElementById('btcStatusText');
+        if (!ref) { statusText.textContent = 'No reference found.'; return; }
+        this.disabled = true;
+        statusText.innerHTML = '<svg class="inline animate-spin w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" stroke-dasharray="60" fill="none"/></svg> Checking…';
+        try {
+            const payload = { reference: ref, sms_quantity: qty, amount: amount };
+            const trace = btc.dataset.trace_id || '';
+            if (trace) payload.trace_id = trace;
+            const r = await fetch('api/paychangu_check_transaction.php', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await r.json();
+            if (data.success) {
+                statusText.textContent = '✓ Payment confirmed! Updating balance…';
+                statusText.className = 'text-sm text-emerald-600 font-semibold';
+                if (btcCountdownInterval) clearInterval(btcCountdownInterval);
+                if (data.receipt) {
+                    sessionStorage.setItem('pendingReceipt', data.receipt);
+                    if (qty) sessionStorage.setItem('pendingReceiptQty', qty);
+                }
+                setTimeout(() => location.reload(), 1500);
+            } else {
+                statusText.textContent = 'Still awaiting confirmation. Try again in a moment.';
+                this.disabled = false;
+            }
+        } catch (e) {
+            statusText.textContent = 'Status check failed. Please retry.';
+            this.disabled = false;
+        }
     });
 
     // Fetch connectors

@@ -3,6 +3,7 @@ header('Content-Type: application/json');
 require_once '../config/database.php';
 require_once '../includes/auth.php';
 require_once '../includes/functions.php';
+require_once '../includes/mailer.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(['success' => false, 'message' => 'Invalid method']);
@@ -95,7 +96,7 @@ if ($action === 'redeem') {
             $amount = (float)$voucher['amount'];
             $units = (int)floor($amount / (int)DEFAULT_SMS_RATE);
             if ($units > 0) {
-                $balStmt = $pdo->prepare('SELECT sms_balance FROM users WHERE id = ?');
+                $balStmt = $pdo->prepare('SELECT sms_balance, username, email FROM users WHERE id = ?');
                 $balStmt->execute([$_SESSION['user_id']]);
                 $balRow = $balStmt->fetch(PDO::FETCH_ASSOC) ?: [];
                 $prevBalance = (int)($balRow['sms_balance'] ?? 0);
@@ -107,6 +108,22 @@ if ($action === 'redeem') {
                 $pdo->prepare('INSERT INTO balance_history (user_id, transaction_type, amount, previous_balance, new_balance, description) VALUES (?, "credit", ?, ?, ?, ?)')->execute([
                     $_SESSION['user_id'], $amount, $prevBalance, $newBalance, $desc
                 ]);
+
+                // Send email notification
+                try {
+                    send_transaction_email([
+                        'type'        => 'voucher',
+                        'username'    => $balRow['username'] ?? 'User',
+                        'user_email'  => $balRow['email']    ?? '',
+                        'amount'      => $amount,
+                        'units'       => $units,
+                        'new_balance' => $newBalance,
+                        'reference'   => $voucher_code,
+                        'method'      => 'Voucher',
+                    ]);
+                } catch (Exception $ex) {
+                    error_log('[mailer] voucher email failed: ' . $ex->getMessage());
+                }
             }
 
             echo json_encode(['success' => true, 'message' => 'Voucher redeemed successfully', 'units' => $units, 'credit' => $creditResp]);

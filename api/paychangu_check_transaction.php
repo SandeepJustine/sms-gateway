@@ -4,6 +4,7 @@ require_once '../config/database.php';
 require_once '../includes/auth.php';
 require_once '../includes/functions.php';
 require_once '../config/config.php';
+require_once '../includes/mailer.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(['success' => false, 'message' => 'Invalid method']);
@@ -286,7 +287,7 @@ try {
         }
 
         // Credit local balance with purchased SMS units
-        $userStmt = $pdo->prepare('SELECT sms_balance FROM users WHERE id = ?');
+        $userStmt = $pdo->prepare('SELECT sms_balance, username, email FROM users WHERE id = ?');
         $userStmt->execute([$_SESSION['user_id']]);
         $userRow = $userStmt->fetch(PDO::FETCH_ASSOC) ?: [];
         $prevUnits = (int)($userRow['sms_balance'] ?? 0);
@@ -309,7 +310,7 @@ try {
 
         // Return success plus receipt URL and any hostingmw results
         $receiptRef = $chargeId ?: $updateRef ?: $traceId;
-        $receiptUrl = 'api/payment_receipt.php?reference=' . urlencode($receiptRef);
+        $receiptUrl = 'api/payment_receipt_pdf.php?reference=' . urlencode($receiptRef);
         $out = ['success' => true, 'status' => $status, 'message' => $dataResp['message'] ?? '', 'units_added' => $addUnits, 'new_balance' => $newUnits, 'receipt' => $receiptUrl, 'raw' => $dataResp];
         if ($hostingResult !== null) {
             $out['hostingmw'] = $hostingResult;
@@ -318,6 +319,24 @@ try {
                 $out['topup_result'] = $hostingResult['credit'];
             }
         }
+
+        // Send email notification
+        try {
+            send_transaction_email([
+                'type'        => 'topup',
+                'username'    => $userRow['username'] ?? 'User',
+                'user_email'  => $userRow['email']    ?? '',
+                'amount'      => $amount,
+                'units'       => $addUnits,
+                'new_balance' => $newUnits,
+                'reference'   => $receiptRef,
+                'method'      => 'PayChangu',
+                'receipt_url' => $receiptUrl,
+            ]);
+        } catch (Exception $ex) {
+            error_log('[mailer] check_transaction email failed: ' . $ex->getMessage());
+        }
+
         echo json_encode($out);
     } else {
         echo json_encode(['success' => false, 'status' => $status, 'message' => $dataResp['message'] ?? 'Not completed', 'raw' => $dataResp, 'http_code' => $httpCode]);

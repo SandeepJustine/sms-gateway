@@ -6,6 +6,7 @@ require_once '../includes/auth.php';
 require_once '../includes/functions.php';
 require_once '../config/constants.php';
 require_once '../config/config.php';
+require_once '../includes/mailer.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(['success' => false, 'message' => 'Invalid method']);
@@ -30,7 +31,7 @@ if (!is_numeric($amount) || $amount <= 0) {
 
 try {
     // Get current balance
-    $stmt = $pdo->prepare('SELECT sms_balance FROM users WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT sms_balance, username, email FROM users WHERE id = ?');
     $stmt->execute([$_SESSION['user_id']]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
     $current = isset($row['sms_balance']) ? (int)$row['sms_balance'] : 0;
@@ -52,6 +53,22 @@ try {
     $desc = sprintf('Top-up: +%d unit(s)', $units) . (count($details) ? ' (' . implode(', ', $details) . ')' : '');
     $ins = $pdo->prepare('INSERT INTO balance_history (user_id, transaction_type, amount, previous_balance, new_balance, description) VALUES (?, "credit", ?, ?, ?, ?)');
     $ins->execute([$_SESSION['user_id'], $amount, $current, $newBalance, $desc]);
+
+    // Send email notification
+    try {
+        send_transaction_email([
+            'type'        => 'topup',
+            'username'    => $row['username'] ?? 'User',
+            'user_email'  => $row['email']    ?? '',
+            'amount'      => $amount,
+            'units'       => $units,
+            'new_balance' => $newBalance,
+            'reference'   => $meta['bank_reference'] ?? ('TU' . $_SESSION['user_id'] . time()),
+            'method'      => $method ?? 'Manual',
+        ]);
+    } catch (Exception $ex) {
+        error_log('[mailer] request_topup email failed: ' . $ex->getMessage());
+    }
 
     echo json_encode(['success' => true, 'new_balance' => $newBalance, 'units_added' => $units]);
 } catch (Exception $e) {
