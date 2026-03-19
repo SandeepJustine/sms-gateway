@@ -1,11 +1,8 @@
 <?php
 return [
-    'base_url' => 'https://api.onekhusa.com/live/v1',
 
     'api_key' => 'PUB-nBJzAVzXkSCxZUUT5vtNy9F7CTzYlLL1',
     'api_secret' => 'SEC-Su6x4gJ01Scjblzx7LzzPi0LcDhZq4SN',
-
-    'organisation_id' => 'TC799VXFGQQF',
     'merchant_account_number' => 84440102,
     // PayChangu configuration (empty key by default — set your live/test key here)
     'paychangu_api_key' => 'SEC-Su6x4gJ01Scjblzx7LzzPi0LcDhZq4SN',
@@ -19,5 +16,5 @@ return [
     // HostingMW SMS service for voucher generation / crediting
     'hostingmw_api_base' => 'https://sms.hostingmw.store/api/messaging',
     // Set your HostingMW API key here (example: api-... ). Keep secret.
-    'hostingmw_api_key' => '',
+    'admin_api_key' => 'api-XB+)e3!xjAbWuYaH1sbRnNBVHyM%2N',
 ];

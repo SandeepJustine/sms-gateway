@@ -12,7 +12,7 @@ $error = '';
 $success = '';
 
 // Fetch current user data
-$stmt = $pdo->prepare("SELECT username, email, password, api_key, sender_id, theme_color, custom_css, logo_path, provider_update_url FROM users WHERE id = ?");
+$stmt = $pdo->prepare("SELECT username, email, password, `api-key` as api_key, sender_id, theme_color, secondary_color, custom_css, logo_path, provider_update_url FROM users WHERE id = ?");
 $stmt->execute([$user_id]);
 $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -22,6 +22,8 @@ $provider_update_url = $user['provider_update_url'] ?? '';
 $username = $user['username'] ?? '';
 $email = $user['email'] ?? '';
 $theme_color = $user['theme_color'] ?: '#3B82F6';
+$secondary_color_saved = $user['secondary_color'] ?? '#1E40AF';
+if (!preg_match('/^#[0-9a-fA-F]{6}$/', $secondary_color_saved)) $secondary_color_saved = '#1E40AF';
 $custom_css = $user['custom_css'] ?: '';
 $logo_path = $user['logo_path'] ?: '';
 
@@ -41,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             error_log('provider_update_url column check failed: ' . $e->getMessage());
         }
         
-        $stmt = $pdo->prepare("UPDATE users SET api_key = ?, sender_id = ?, provider_update_url = ? WHERE id = ?");
+        $stmt = $pdo->prepare("UPDATE users SET `api-key` = ?, sender_id = ?, provider_update_url = ? WHERE id = ?");
         if ($stmt->execute([$api_key, $sender_id, $provider_update_url, $user_id])) {
             $success = 'API settings updated successfully.';
         } else {
@@ -49,10 +51,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif (isset($_POST['update_design'])) {
         $primary_color = $_POST['primary_color'] ?? '#3B82F6';
-        // Note: secondary color is not stored directly in schema; keep UI but only update theme_color for now.
-        $stmt = $pdo->prepare("UPDATE users SET theme_color = ? WHERE id = ?");
-        if ($stmt->execute([$primary_color, $user_id])) {
+        $secondary_input = $_POST['secondary_color'] ?? '#1E40AF';
+        if (!preg_match('/^#[0-9a-fA-F]{6}$/', $primary_color))   $primary_color   = '#3B82F6';
+        if (!preg_match('/^#[0-9a-fA-F]{6}$/', $secondary_input))  $secondary_input  = '#1E40AF';
+        // Ensure secondary_color column exists
+        try {
+            $pdo->exec("ALTER TABLE users ADD COLUMN secondary_color VARCHAR(10) NOT NULL DEFAULT '#1E40AF'");
+        } catch (Exception $e) { /* column already exists */ }
+        $stmt = $pdo->prepare("UPDATE users SET theme_color = ?, secondary_color = ? WHERE id = ?");
+        if ($stmt->execute([$primary_color, $secondary_input, $user_id])) {
             $theme_color = $primary_color;
+            $secondary_color_saved = $secondary_input;
             $success = 'Design preferences updated successfully.';
         } else {
             $error = 'Failed to update design preferences.';
@@ -162,48 +171,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <?php include 'templates/header.php'; ?>
 
-<div class="max-w-6xl mx-auto px-4 py-8">
-    <div class="mb-8 border-b border-gray-200 pb-5">
-        <h2 class="text-3xl font-extrabold text-gray-900 tracking-tight">Profile Settings</h2>
-        <p class="mt-2 text-sm text-gray-500">Manage your account credentials, API configuration, and dashboard branding.</p>
+<div class="space-y-8 pb-10">
+
+    <!-- Page Hero -->
+    <div class="relative overflow-hidden rounded-2xl p-6 md:p-8" style="background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);">
+        <div class="absolute inset-0 opacity-10" style="background-image: radial-gradient(circle at 20% 50%, white 1px, transparent 1px), radial-gradient(circle at 80% 20%, white 1px, transparent 1px); background-size: 40px 40px;"></div>
+        <div class="relative flex flex-col md:flex-row md:items-center gap-5">
+            <div class="h-16 w-16 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shrink-0 text-2xl font-extrabold text-white">
+                <?php echo strtoupper(substr($username, 0, 1)); ?>
+            </div>
+            <div>
+                <p class="text-white/70 text-xs font-bold uppercase tracking-widest mb-0.5">Account</p>
+                <h2 class="text-2xl md:text-3xl font-extrabold text-white"><?php echo htmlspecialchars($username, ENT_QUOTES, 'UTF-8'); ?></h2>
+                <p class="text-white/60 text-sm mt-0.5"><?php echo htmlspecialchars($email, ENT_QUOTES, 'UTF-8'); ?></p>
+            </div>
+        </div>
     </div>
 
     <?php if ($error): ?>
-        <div class="mb-6 flex items-center p-4 bg-red-50 border-l-4 border-red-500 text-red-700 rounded-r-lg shadow-sm">
-            <svg class="w-5 h-5 mr-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
-            <span class="font-medium"><?php echo $error; ?></span>
+        <div class="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700">
+            <svg class="w-5 h-5 shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
+            <span class="text-sm font-medium"><?php echo htmlspecialchars($error); ?></span>
         </div>
     <?php endif; ?>
 
     <?php if ($success): ?>
-        <div class="mb-6 flex items-center p-4 bg-green-50 border-l-4 border-green-500 text-green-700 rounded-r-lg shadow-sm">
-            <svg class="w-5 h-5 mr-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
-            <span class="font-medium"><?php echo $success; ?></span>
+        <div class="flex items-start gap-3 p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700">
+            <svg class="w-5 h-5 shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+            <span class="text-sm font-medium"><?php echo htmlspecialchars($success); ?></span>
         </div>
     <?php endif; ?>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
-        <div class="lg:col-span-2 space-y-8">
+        <div class="lg:col-span-2 space-y-6">
             
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <div class="px-6 py-4 bg-gray-50 border-b border-gray-100">
-                    <h3 class="text-lg font-bold text-gray-800">Account Information</h3>
+            <!-- Account Information -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="flex items-center gap-3 px-6 pt-5 pb-4 border-b border-slate-100">
+                    <div class="p-2 rounded-lg shrink-0" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
+                        <svg class="h-4 w-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-800">Account Information</h3>
                 </div>
                 <div class="p-6">
-                    <form method="POST" action="" class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="col-span-1">
-                            <label for="username" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Username</label>
+                    <form method="POST" action="" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                            <label for="username" class="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">Username</label>
                             <input type="text" id="username" name="username" value="<?php echo htmlspecialchars($username, ENT_QUOTES, 'UTF-8'); ?>"
-                                   class="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:ring-2 focus:ring-[var(--primary-color)] focus:border-transparent outline-none transition-all" required>
+                                   class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:border-transparent transition" required>
                         </div>
-                        <div class="col-span-1">
-                            <label for="email" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Email Address</label>
+                        <div>
+                            <label for="email" class="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">Email Address</label>
                             <input type="email" id="email" name="email" value="<?php echo htmlspecialchars($email, ENT_QUOTES, 'UTF-8'); ?>"
-                                   class="w-full px-4 py-2 bg-white border border-gray-200 rounded-lg focus:ring-2 focus:ring-[var(--primary-color)] focus:border-transparent outline-none transition-all" required>
+                                   class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:border-transparent transition" required>
                         </div>
                         <div class="col-span-full">
-                            <button type="submit" name="update_details" class="btn-primary-custom px-6 py-2.5 rounded-lg font-bold text-sm shadow-md transition-all active:scale-95">
+                            <button type="submit" name="update_details" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-white text-sm font-bold shadow-lg transition-all duration-200 hover:-translate-y-0.5" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); box-shadow: 0 4px 14px -2px color-mix(in srgb, var(--primary-color) 40%, transparent);">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                                 Save Account Changes
                             </button>
                         </div>
@@ -211,73 +236,85 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             </div>
 
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <div class="px-6 py-4 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
-                    <h3 class="text-lg font-bold text-gray-800">Developer Settings</h3>
-                    <span class="px-2 py-1 bg-blue-100 text-blue-700 text-[10px] font-bold rounded uppercase">API v2.0</span>
+            <!-- Developer / API Settings -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 rounded-lg shrink-0" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
+                            <svg class="h-4 w-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+                        </div>
+                        <h3 class="text-base font-bold text-slate-800">Developer Settings</h3>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider" style="background: color-mix(in srgb, var(--primary-color) 12%, transparent); color: var(--primary-color);">API v2.0</span>
                 </div>
                 <div class="p-6">
-                    <form method="POST" action="" class="space-y-6">
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <form method="POST" action="" class="space-y-5">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                             <div>
-                                <label for="api_key" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Gateway API Key</label>
+                                <label for="api_key" class="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">Gateway API Key</label>
                                 <div class="relative">
                                     <input type="text" id="api_key" name="api_key" placeholder="Enter your provider key"
                                            value="<?php echo htmlspecialchars($api_key ?? '', ENT_QUOTES, 'UTF-8'); ?>"
-                                           class="w-full pl-4 pr-10 py-2 bg-gray-50 border border-gray-200 rounded-lg font-mono text-sm focus:bg-white transition-all outline-none">
-                                    <svg class="w-4 h-4 text-gray-400 absolute right-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
+                                           class="w-full pl-4 pr-10 py-3 border border-slate-200 rounded-xl text-sm font-mono text-slate-700 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:border-transparent transition">
+                                    <svg class="w-4 h-4 text-slate-400 absolute right-3 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
                                 </div>
                             </div>
                             <div>
-                                <label for="sender_id" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Default Sender ID</label>
+                                <label for="sender_id" class="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">Default Sender ID</label>
                                 <input type="text" id="sender_id" name="sender_id" placeholder="e.g. MYCOMPANY"
                                        value="<?php echo htmlspecialchars($sender_id ?? '', ENT_QUOTES, 'UTF-8'); ?>"
-                                       class="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg font-bold text-gray-700 outline-none focus:bg-white transition-all">
+                                       class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:border-transparent transition">
                             </div>
                             <div class="col-span-full">
-                                <label for="provider_update_url" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Provider Update URL</label>
+                                <label for="provider_update_url" class="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">Provider Update URL</label>
                                 <input type="url" id="provider_update_url" name="provider_update_url" placeholder="https://provider.example.com/update-balance"
                                        value="<?php echo htmlspecialchars($provider_update_url ?? '', ENT_QUOTES, 'UTF-8'); ?>"
-                                       class="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none focus:bg-white transition-all">
-                                <p class="text-xs text-gray-400 mt-1">Optional: endpoint your provider exposes to update their balance when a top-up succeeds.</p>
+                                       class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm text-slate-700 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:border-transparent transition">
+                                <p class="text-xs text-slate-400 mt-1.5">Optional: endpoint your provider exposes to update their balance when a top-up succeeds.</p>
                             </div>
                         </div>
-                        <button type="submit" name="update_api" class="btn-primary-custom px-6 py-2.5 rounded-lg font-bold text-sm shadow-md">
+                        <button type="submit" name="update_api" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-white text-sm font-bold shadow-lg transition-all duration-200 hover:-translate-y-0.5" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); box-shadow: 0 4px 14px -2px color-mix(in srgb, var(--primary-color) 40%, transparent);">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                             Update API Credentials
                         </button>
                     </form>
                 </div>
             </div>
 
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <div class="px-6 py-4 bg-gray-50 border-b border-gray-100">
-                    <h3 class="text-lg font-bold text-gray-800">Whitelabel & Customization</h3>
+            <!-- Whitelabel & Customization -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="flex items-center gap-3 px-6 pt-5 pb-4 border-b border-slate-100">
+                    <div class="p-2 rounded-lg shrink-0" style="background: linear-gradient(135deg, #8b5cf6, #6d28d9);">
+                        <svg class="h-4 w-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-800">Whitelabel &amp; Customization</h3>
                 </div>
                 <div class="p-6">
                     <form method="POST" action="" enctype="multipart/form-data" class="space-y-6">
-                        <div class="flex flex-col md:flex-row gap-8 items-start">
-                            <div class="flex-shrink-0">
-                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">System Logo</label>
-                                <div class="relative group">
-                                    <div class="h-24 w-48 border-2 border-dashed border-gray-200 rounded-xl flex items-center justify-center bg-gray-50 overflow-hidden">
+                        <div class="flex flex-col md:flex-row gap-6 items-start">
+                            <div class="shrink-0">
+                                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-2">System Logo</label>
+                                <div class="relative group cursor-pointer">
+                                    <div class="h-24 w-48 border-2 border-dashed border-slate-200 rounded-xl flex flex-col items-center justify-center bg-slate-50 overflow-hidden hover:border-slate-300 transition group-hover:bg-slate-100">
                                         <?php if (!empty($logo_path)): ?>
                                             <img src="<?php echo htmlspecialchars($logo_path, ENT_QUOTES, 'UTF-8'); ?>" alt="Logo" class="max-h-full object-contain p-2" />
                                         <?php else: ?>
-                                            <svg class="w-8 h-8 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                            <svg class="w-7 h-7 text-slate-300 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                            <span class="text-[11px] text-slate-400">Click to upload</span>
                                         <?php endif; ?>
                                     </div>
                                     <input type="file" id="logo_file" name="logo_file" accept="image/png,image/jpeg" class="absolute inset-0 opacity-0 cursor-pointer">
                                 </div>
-                                <p class="mt-2 text-[10px] text-gray-400">PNG/JPG up to 2MB. Recommended 200x50px.</p>
+                                <p class="mt-2 text-[10px] text-slate-400">PNG/JPG · max 2MB · 200×50px recommended</p>
                             </div>
-                            
                             <div class="flex-1 w-full">
-                                <label for="custom_css" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Global Overrides (CSS)</label>
-                                <textarea id="custom_css" name="custom_css" rows="4" placeholder="/* Add your custom styles here */"
-                                          class="w-full px-4 py-2 bg-gray-900 text-green-400 font-mono text-xs rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"><?php echo htmlspecialchars($custom_css, ENT_QUOTES, 'UTF-8'); ?></textarea>
+                                <label for="custom_css" class="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">Global CSS Overrides</label>
+                                <textarea id="custom_css" name="custom_css" rows="5" placeholder="/* Add your custom styles here */"
+                                          class="w-full px-4 py-3 bg-slate-900 text-emerald-400 font-mono text-xs rounded-xl outline-none focus:ring-2 focus:ring-violet-500 resize-none"><?php echo htmlspecialchars($custom_css, ENT_QUOTES, 'UTF-8'); ?></textarea>
                             </div>
                         </div>
-                        <button type="submit" name="update_branding" class="w-full md:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-2.5 rounded-lg font-bold text-sm shadow-md transition-all">
+                        <button type="submit" name="update_branding" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-white text-sm font-bold shadow-lg transition-all duration-200 hover:-translate-y-0.5" style="background: linear-gradient(135deg, #8b5cf6, #6d28d9); box-shadow: 0 4px 14px -2px rgba(139,92,246,0.35);">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                             Apply Branding
                         </button>
                     </form>
@@ -285,71 +322,105 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         </div>
 
-        <div class="space-y-8">
-            
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <div class="px-6 py-4 border-b border-gray-100">
-                    <h3 class="text-sm font-bold text-gray-900 uppercase tracking-wider">UI Theme</h3>
+        <!-- Right Sidebar -->
+        <div class="space-y-6">
+
+            <!-- UI Theme -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="flex items-center gap-3 px-6 pt-5 pb-4 border-b border-slate-100">
+                    <div class="p-2 rounded-lg shrink-0" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
+                        <svg class="h-4 w-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-800">UI Theme</h3>
                 </div>
                 <div class="p-6">
                     <form method="POST" action="" class="space-y-5">
                         <div>
-                            <label class="block text-xs font-semibold text-gray-600 mb-2">Primary Action Color</label>
-                            <div class="flex items-center gap-4">
-                                <input type="color" id="primary_color" name="primary_color" value="<?php echo htmlspecialchars($theme_color); ?>"
-                                       class="h-10 w-10 border-none bg-transparent cursor-pointer rounded overflow-hidden">
-                                <span class="text-sm font-mono text-gray-500"><?php echo htmlspecialchars($theme_color); ?></span>
+                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-2">Primary Color</label>
+                            <div class="flex items-center gap-3">
+                                <div class="relative">
+                                    <input type="color" id="primary_color" name="primary_color" value="<?php echo htmlspecialchars($theme_color); ?>"
+                                           class="h-11 w-11 border border-slate-200 rounded-xl cursor-pointer p-1 bg-white">
+                                </div>
+                                <div>
+                                    <p class="text-sm font-mono font-semibold text-slate-700" id="primaryColorHex"><?php echo htmlspecialchars($theme_color); ?></p>
+                                    <p class="text-[11px] text-slate-400">Buttons, links, accents</p>
+                                </div>
                             </div>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-gray-600 mb-2">Secondary Accent</label>
-                            <div class="flex items-center gap-4">
-                                <input type="color" id="secondary_color" name="secondary_color" value="#1E40AF"
-                                       class="h-10 w-10 border-none bg-transparent cursor-pointer rounded">
-                                <span class="text-sm font-mono text-gray-500">#1E40AF</span>
+                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-2">Secondary Color</label>
+                            <div class="flex items-center gap-3">
+                                <input type="color" id="secondary_color" name="secondary_color" value="<?php echo htmlspecialchars($secondary_color_saved); ?>"
+                                       class="h-11 w-11 border border-slate-200 rounded-xl cursor-pointer p-1 bg-white">
+                                <div>
+                                    <p class="text-sm font-mono font-semibold text-slate-700" id="secondaryColorHex"><?php echo htmlspecialchars($secondary_color_saved); ?></p>
+                                    <p class="text-[11px] text-slate-400">Gradients, hover states</p>
+                                </div>
                             </div>
                         </div>
-                        <div class="pt-2">
-                            <button type="submit" name="update_design" class="w-full py-2 bg-gray-900 text-white rounded-lg text-xs font-bold hover:bg-black transition-all">
-                                Update Colors
-                            </button>
-                        </div>
+                        <button type="submit" name="update_design" class="w-full py-3 rounded-xl text-white text-sm font-bold transition-all duration-200 hover:-translate-y-0.5" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
+                            Update Colors
+                        </button>
                     </form>
                 </div>
             </div>
 
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <div class="px-6 py-4 border-b border-gray-100 bg-red-50/30">
-                    <h3 class="text-sm font-bold text-red-900 uppercase tracking-wider">Security</h3>
+            <!-- Security / Change Password -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="flex items-center gap-3 px-6 pt-5 pb-4 border-b border-slate-100">
+                    <div class="p-2 rounded-lg bg-red-50 shrink-0">
+                        <svg class="h-4 w-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-800">Change Password</h3>
                 </div>
                 <div class="p-6">
                     <form method="POST" action="" class="space-y-4">
                         <div>
-                            <input type="password" name="current_password" placeholder="Current Password" required
-                                   class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100">
+                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">Current Password</label>
+                            <input type="password" name="current_password" placeholder="••••••••" required
+                                   class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-red-300 focus:border-transparent transition">
                         </div>
                         <div>
-                            <input type="password" name="new_password" placeholder="New Password" required
-                                   class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100">
+                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">New Password</label>
+                            <input type="password" name="new_password" placeholder="Min. 8 characters" required
+                                   class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-red-300 focus:border-transparent transition">
                         </div>
                         <div>
-                            <input type="password" name="confirm_password" placeholder="Confirm New" required
-                                   class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100">
+                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">Confirm New Password</label>
+                            <input type="password" name="confirm_password" placeholder="Repeat new password" required
+                                   class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-red-300 focus:border-transparent transition">
                         </div>
-                        <button type="submit" name="change_password" class="w-full py-2 bg-red-600 text-white rounded-lg text-xs font-bold hover:bg-red-700 transition-all shadow-sm">
+                        <button type="submit" name="change_password" class="w-full py-3 rounded-xl text-white text-sm font-bold transition-all duration-200 hover:-translate-y-0.5 shadow-lg" style="background: linear-gradient(135deg, #ef4444, #b91c1c); box-shadow: 0 4px 14px -2px rgba(239,68,68,0.35);">
                             Update Password
                         </button>
                     </form>
                 </div>
             </div>
 
-            <div class="p-5 bg-orange-50 rounded-xl border border-orange-100">
-                <h4 class="text-orange-800 text-xs font-bold uppercase mb-1">Developer Tip</h4>
-                <p class="text-orange-700 text-[11px] leading-relaxed">
-                    Changes to API settings take effect immediately. Ensure your webhook endpoints are updated if you change your Gateway key.
-                </p>
+            <!-- Developer Tip -->
+            <div class="p-5 rounded-2xl border border-amber-200 bg-amber-50">
+                <div class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-amber-500 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <div>
+                        <p class="text-amber-800 text-xs font-bold uppercase tracking-wide mb-1">Developer Tip</p>
+                        <p class="text-amber-700 text-[11px] leading-relaxed">API settings take effect immediately. Update your webhook endpoints if you change your Gateway key.</p>
+                    </div>
+                </div>
             </div>
+
         </div>
     </div>
 </div>
+<script>
+    // Live preview: update CSS variables and hex labels on the fly
+    document.getElementById('primary_color')?.addEventListener('input', function(){
+        document.getElementById('primaryColorHex').textContent = this.value;
+        document.documentElement.style.setProperty('--primary-color', this.value);
+    });
+    document.getElementById('secondary_color')?.addEventListener('input', function(){
+        document.getElementById('secondaryColorHex').textContent = this.value;
+        document.documentElement.style.setProperty('--secondary-color', this.value);
+    });
+</script>
 <?php include 'templates/footer.php'; ?>

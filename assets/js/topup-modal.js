@@ -123,11 +123,64 @@
       }catch(e){}
     })();
 
+    // Show top-up success splash overlay
+    function showTopUpSplash(resp) {
+      if (!resp || !resp.topup_result || !resp.topup_result.success) return;
+      const d = resp.topup_result.data || {};
+      const voucherAmt = parseFloat(d.voucher_amount || 0);
+      const balBefore = parseFloat(d.balance_before || 0);
+      const balAfter = parseFloat(d.balance_after || 0);
+
+      // Remove any existing splash
+      const old = document.getElementById('topUpSplashOverlay');
+      if (old) old.remove();
+
+      const overlay = document.createElement('div');
+      overlay.id = 'topUpSplashOverlay';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);animation:fadeIn .3s';
+      overlay.innerHTML = '' +
+        '<div style="background:#fff;border-radius:16px;padding:32px 28px;max-width:400px;width:90%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.2);animation:scaleIn .3s">' +
+          '<div style="width:64px;height:64px;margin:0 auto 16px;background:#10b981;border-radius:50%;display:flex;align-items:center;justify-content:center">' +
+            '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="#fff" style="width:36px;height:36px"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>' +
+          '</div>' +
+          '<h3 style="margin:0 0 4px;font-size:20px;font-weight:700;color:#111827">Account Topped Up Successfully</h3>' +
+          '<p style="margin:0 0 20px;font-size:14px;color:#6b7280">' + (resp.topup_result.message || 'Your balance has been updated.') + '</p>' +
+          '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:16px;margin-bottom:20px">' +
+            '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #d1fae5"><span style="color:#6b7280;font-size:13px">Voucher Amount</span><span style="font-weight:600;color:#111827">MWK ' + voucherAmt.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</span></div>' +
+            '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #d1fae5"><span style="color:#6b7280;font-size:13px">Balance Before</span><span style="font-weight:600;color:#111827">MWK ' + balBefore.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</span></div>' +
+            '<div style="display:flex;justify-content:space-between;padding:6px 0"><span style="color:#6b7280;font-size:13px">Balance After</span><span style="font-weight:700;color:#10b981;font-size:16px">MWK ' + balAfter.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) + '</span></div>' +
+          '</div>' +
+          '<button id="topUpSplashClose" style="background:#4f46e5;color:#fff;border:none;padding:10px 32px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;transition:background .2s">OK</button>' +
+        '</div>';
+      document.body.appendChild(overlay);
+
+      // Add animations
+      const style = document.createElement('style');
+      style.textContent = '@keyframes fadeIn{from{opacity:0}to{opacity:1}} @keyframes scaleIn{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}';
+      overlay.appendChild(style);
+
+      // Close handlers
+      const closeBtn = document.getElementById('topUpSplashClose');
+      const closeSplash = function(){ overlay.remove(); };
+      if (closeBtn) closeBtn.addEventListener('click', closeSplash);
+      overlay.addEventListener('click', function(e){ if (e.target === overlay) closeSplash(); });
+    }
+
     // Show receipt + update balance
     function showReceiptAvailableLocal(ref, resp){
       const btn = document.getElementById('topUpDownloadReceipt'); if (!btn) return; btn.classList.remove('hidden'); btn.onclick = function(){ const url = (resp && resp.receipt) ? resp.receipt : ('api/payment_receipt_pdf.php?reference=' + encodeURIComponent(ref)); window.open(url,'_blank'); };
       if (resp && typeof resp.new_balance !== 'undefined') { const balEl = document.getElementById('smsBalanceValue'); if (balEl) balEl.textContent = Number(resp.new_balance).toLocaleString(); }
       if (checkStatusBtn) checkStatusBtn.disabled = true;
+      // Show splash if auto top-up data is present
+      showTopUpSplash(resp);
+      // Show toast notification for successful top-up
+      if (resp && resp.topup_result && resp.topup_result.success) {
+        var d = resp.topup_result.data || {};
+        var balAfter = parseFloat(d.balance_after || 0);
+        window.showToast && window.showToast('success', 'Account Topped Up!', (resp.topup_result.message || 'Your balance has been updated.') + ' New balance: MWK ' + balAfter.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}), 8000);
+      } else if (resp && resp.success && !resp.topup_result) {
+        window.showToast && window.showToast('success', 'Payment Confirmed', 'Your payment has been confirmed. You can download your receipt.', 6000);
+      }
     }
 
     // Submit handler
@@ -199,9 +252,9 @@
             if (topUpSubmitBtn) { topUpSubmitBtn.disabled=false; topUpSubmitBtn.removeAttribute('aria-busy'); }
             if (topUpCancelBtn) { topUpCancelBtn.disabled=false; topUpCancelBtn.removeAttribute('aria-busy'); }
             connectorSection && connectorSection.classList.remove('hidden');
-            alert('Payment initiation failed: ' + (data.message || 'Unknown error'));
+            window.showToast ? window.showToast('error', 'Payment Failed', data.message || 'Unknown error', 8000) : alert('Payment initiation failed: ' + (data.message || 'Unknown error'));
           }
-        }).catch(err=>{ console.error(err); if (topUpLoader) topUpLoader.classList.add('hidden'); if (globalSpinner) { globalSpinner.classList.add('hidden'); globalSpinner.setAttribute('aria-hidden','true'); } if (topUpSubmitBtn) { topUpSubmitBtn.disabled=false; topUpSubmitBtn.removeAttribute('aria-busy'); } if (topUpCancelBtn) { topUpCancelBtn.disabled=false; topUpCancelBtn.removeAttribute('aria-busy'); } connectorSection && connectorSection.classList.remove('hidden'); alert('Network error initiating payment.'); });
+        }).catch(err=>{ console.error(err); if (topUpLoader) topUpLoader.classList.add('hidden'); if (globalSpinner) { globalSpinner.classList.add('hidden'); globalSpinner.setAttribute('aria-hidden','true'); } if (topUpSubmitBtn) { topUpSubmitBtn.disabled=false; topUpSubmitBtn.removeAttribute('aria-busy'); } if (topUpCancelBtn) { topUpCancelBtn.disabled=false; topUpCancelBtn.removeAttribute('aria-busy'); } connectorSection && connectorSection.classList.remove('hidden'); window.showToast ? window.showToast('error', 'Network Error', 'Failed to initiate payment. Please try again.', 8000) : alert('Network error initiating payment.'); });
       })();
     });
 

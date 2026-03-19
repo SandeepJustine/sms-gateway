@@ -2,7 +2,7 @@
 define('SITE_NAME', 'Bulk SMS Pro');
 define('SITE_URL', 'http://localhost/sms gateway');
 // Tech265 Gateway Base URL (no trailing slash)
-define('TECH265_BASE_URL', 'https://sms.tech265.net/public');
+define('TECH265_BASE_URL', 'https://sms.hostingmw.store/api/messaging');
 define('DEFAULT_SMS_RATE', 21); // Cost per SMS unit
 define('MAX_SMS_LENGTH', 160);
 define('MAX_RECIPIENTS', 1000);

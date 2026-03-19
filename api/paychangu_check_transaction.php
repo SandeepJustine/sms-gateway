@@ -125,18 +125,27 @@ try {
     }
 
     if ($isSuccess) {
-        // If configured, request a voucher from HostingMW and then redeem it to credit the client's balance
+        // Generate voucher using admin API key, then redeem using user's API key
         $hostingResult = null;
         try {
             $hostingBase = isset($conf['hostingmw_api_base']) ? rtrim($conf['hostingmw_api_base'], '/') : '';
-            $hostingKey = isset($conf['hostingmw_api_key']) ? trim((string)$conf['hostingmw_api_key']) : '';
-            if (!empty($hostingBase) && !empty($hostingKey) && $amount > 0) {
-                // 1) Generate voucher (GET with api_key & amount as query params)
-                $genUrl = $hostingBase . '/generate_voucher?api_key=' . urlencode($hostingKey) . '&amount=' . urlencode((string)$amount);
+            $adminKey = isset($conf['admin_api_key']) ? trim((string)$conf['admin_api_key']) : '';
+
+            // Fetch user's own API key for credit_topup (redeem)
+            $uStmt = $pdo->prepare('SELECT `api-key` as api_key FROM users WHERE id = ? LIMIT 1');
+            $uStmt->execute([$_SESSION['user_id']]);
+            $uRow = $uStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+            $userKey = trim((string)($uRow['api_key'] ?? ''));
+
+            if (!empty($hostingBase) && !empty($adminKey) && !empty($userKey) && $amount > 0) {
+                // 1) Generate voucher using admin api-key (only admin can generate)
+                $genUrl = $hostingBase . '/generate_voucher?amount=' . urlencode((string)$amount);
                 $chv = curl_init($genUrl);
+                curl_setopt($chv, CURLOPT_HTTPGET, true);
                 curl_setopt($chv, CURLOPT_RETURNTRANSFER, true);
                 curl_setopt($chv, CURLOPT_TIMEOUT, 30);
                 configureCurlSSL($chv);
+                curl_setopt($chv, CURLOPT_HTTPHEADER, ['api-key: ' . $adminKey, 'Accept: application/json']);
                 $genRespRaw = curl_exec($chv);
                 $genErr = curl_error($chv);
                 $genCode = curl_getinfo($chv, CURLINFO_HTTP_CODE);
@@ -145,37 +154,135 @@ try {
                 $genResp = json_decode($genRespRaw, true);
                 gateway_log('hostingmw.generate_voucher.response', ['http_code' => $genCode, 'raw' => is_array($genResp) ? $genResp : $genRespRaw]);
 
-                // Try to extract voucher code from common keys
+                // Extract voucher code from common keys
                 $voucherCode = '';
                 if (is_array($genResp)) {
-                    $voucherCode = $genResp['voucher'] ?? $genResp['code'] ?? $genResp['data']['voucher'] ?? $genResp['data']['code'] ?? '';
+                    $voucherCode = $genResp['voucher'] ?? $genResp['voucher_number'] ?? $genResp['code'] ?? $genResp['data']['voucher'] ?? $genResp['data']['voucher_number'] ?? $genResp['data']['code'] ?? '';
                 }
 
-                // 2) If voucher obtained, call credit_topup to credit the client
+                // 2) If voucher obtained, call credit_topup using user's API key to credit the client
                 $creditResp = null;
                 if (!empty($voucherCode)) {
                     $creditUrl = $hostingBase . '/credit_topup';
                     $chc = curl_init($creditUrl);
-                    $payload = json_encode(['api_key' => $hostingKey, 'voucher' => $voucherCode]);
+                    $payload = json_encode(['voucher_number' => $voucherCode]);
                     curl_setopt($chc, CURLOPT_POST, true);
                     curl_setopt($chc, CURLOPT_POSTFIELDS, $payload);
                     curl_setopt($chc, CURLOPT_RETURNTRANSFER, true);
                     curl_setopt($chc, CURLOPT_TIMEOUT, 30);
                     configureCurlSSL($chc);
-                    curl_setopt($chc, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+                    curl_setopt($chc, CURLOPT_HTTPHEADER, ['api-key: ' . $userKey, 'Content-Type: application/json', 'Accept: application/json']);
                     $creditRespRaw = curl_exec($chc);
                     $creditErr = curl_error($chc);
                     $creditCode = curl_getinfo($chc, CURLINFO_HTTP_CODE);
                     curl_close($chc);
 
                     $creditResp = json_decode($creditRespRaw, true);
-                    gateway_log('hostingmw.credit_topup.response', ['http_code' => $creditCode, 'raw' => is_array($creditResp) ? $creditResp : $creditRespRaw]);
+                    gateway_log('hostingmw.credit_topup.response', ['http_code' => $creditCode, 'raw' => is_array($creditResp) ? $creditResp : $creditRespRaw, 'voucher' => $voucherCode, 'api_key' => mask_api_key($userKey)]);
                 }
 
                 $hostingResult = ['generate' => $genResp ?? $genRespRaw ?? null, 'voucher' => $voucherCode, 'credit' => $creditResp ?? null];
             }
         } catch (Exception $e) {
             error_log('hostingmw integration error: ' . $e->getMessage());
+        }
+
+        // Helper: extract credited units from hosting credit response
+        $extract_hosting_units = function($creditResp, $requestedAmount = 0.0) {
+            if (!$creditResp) return 0;
+            // If it's a wrapper with raw payload
+            $r = $creditResp;
+            if (is_array($creditResp) && isset($creditResp['raw']) && is_array($creditResp['raw'])) {
+                $r = $creditResp['raw'];
+            }
+
+            // Look for numeric indicators
+            $candidates = [];
+            if (is_array($r)) {
+                $keys = ['credits','credits_added','units','units_added','amount','value','topup','credited','balance','data'];
+                foreach ($keys as $k) {
+                    if (isset($r[$k])) $candidates[$k] = $r[$k];
+                }
+                // check nested data
+                if (isset($r['data']) && is_array($r['data'])) {
+                    foreach (['credits','amount','value','voucher_value','units'] as $k) {
+                        if (isset($r['data'][$k])) $candidates["data.$k"] = $r['data'][$k];
+                    }
+                }
+            }
+
+            // Evaluate candidates
+            foreach ($candidates as $k => $v) {
+                if ($v === null) continue;
+                if (is_numeric($v)) {
+                    // If key implies units, return as int units
+                    if (stripos($k, 'credit') !== false || stripos($k, 'unit') !== false || stripos($k, 'credits') !== false || stripos($k, 'units') !== false) {
+                        return (int)round($v);
+                    }
+                    // If value looks like an amount/currency, convert to units using DEFAULT_SMS_RATE
+                    if (defined('DEFAULT_SMS_RATE') && DEFAULT_SMS_RATE > 0) {
+                        $units = (int)floor(((float)$v) / (int)DEFAULT_SMS_RATE);
+                        if ($units > 0) return $units;
+                    }
+                }
+            }
+
+            // Fallback: if requestedAmount provided, convert to units
+            if (!empty($requestedAmount) && defined('DEFAULT_SMS_RATE') && DEFAULT_SMS_RATE > 0) {
+                $units = (int)floor(((float)$requestedAmount) / (int)DEFAULT_SMS_RATE);
+                if ($units > 0) return $units;
+            }
+            return 0;
+        };
+
+        // Apply hosting credits to user balance (idempotent by voucher code)
+        try {
+            $applyHostingCredit = function($hostRes) use ($pdo, $extract_hosting_units) {
+                if (!$hostRes || !is_array($hostRes)) return null;
+                $voucher = $hostRes['voucher'] ?? '';
+                $credit = $hostRes['credit'] ?? null;
+                $requestedAmount = 0.0;
+                if (is_array($hostRes['generate'] ?? null)) {
+                    // try to fetch requested amount from generate response if available
+                    $requestedAmount = (float)($hostRes['generate']['amount'] ?? $hostRes['generate']['data']['amount'] ?? 0.0);
+                }
+                $units = $extract_hosting_units($credit, $requestedAmount);
+                if ($units <= 0) return null;
+
+                // Prevent duplicate credit for same voucher
+                if (!empty($voucher)) {
+                    $chk = $pdo->prepare('SELECT COUNT(*) FROM balance_history WHERE user_id = ? AND description LIKE ?');
+                    $chk->execute([$_SESSION['user_id'], '%' . $voucher . '%']);
+                    $cnt = (int)$chk->fetchColumn();
+                    if ($cnt > 0) return null; // already applied
+                }
+
+                // Fetch current balance units
+                $stmt = $pdo->prepare('SELECT sms_balance FROM users WHERE id = ? LIMIT 1');
+                $stmt->execute([$_SESSION['user_id']]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+                $prevUnits = (int)($row['sms_balance'] ?? 0);
+                $newUnits = $prevUnits + $units;
+                $upd = $pdo->prepare('UPDATE users SET sms_balance = ? WHERE id = ?');
+                $upd->execute([$newUnits, $_SESSION['user_id']]);
+
+                // Record in balance_history (amount recorded in currency projection)
+                $prevCurrency = (float)($prevUnits * (int)DEFAULT_SMS_RATE);
+                $newCurrency = (float)($newUnits * (int)DEFAULT_SMS_RATE);
+                $amountCurrency = (float)($units * (int)DEFAULT_SMS_RATE);
+                $desc = sprintf('HostingMW voucher top-up: +%d unit(s)%s', $units, $voucher ? ', voucher=' . $voucher : '');
+                $ins = $pdo->prepare('INSERT INTO balance_history (user_id, transaction_type, amount, previous_balance, new_balance, description) VALUES (?, "credit", ?, ?, ?, ?)');
+                $ins->execute([$_SESSION['user_id'], $amountCurrency, $prevCurrency, $newCurrency, $desc]);
+
+                return ['units' => $units, 'voucher' => $voucher];
+            };
+
+            if (!empty($hostingResult)) {
+                $applied = $applyHostingCredit($hostingResult);
+                if ($applied) gateway_log('hostingmw.applied_credit', $applied);
+            }
+        } catch (Exception $e) {
+            error_log('apply hosting credit error: ' . $e->getMessage());
         }
 
         // Credit local balance with purchased SMS units
@@ -206,6 +313,10 @@ try {
         $out = ['success' => true, 'status' => $status, 'message' => $dataResp['message'] ?? '', 'units_added' => $addUnits, 'new_balance' => $newUnits, 'receipt' => $receiptUrl, 'raw' => $dataResp];
         if ($hostingResult !== null) {
             $out['hostingmw'] = $hostingResult;
+            // Include credit_topup response data for frontend splash
+            if (is_array($hostingResult['credit'] ?? null) && !empty($hostingResult['credit']['success'])) {
+                $out['topup_result'] = $hostingResult['credit'];
+            }
         }
         echo json_encode($out);
     } else {

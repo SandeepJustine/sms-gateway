@@ -9,11 +9,11 @@ if (!isLoggedIn()) {
 }
 
 // Get the current user's balance and info
-$stmt = $pdo->prepare("SELECT sms_balance, api_key, sender_id FROM users WHERE id = ?");
+$stmt = $pdo->prepare("SELECT sms_balance, `api-key`, sender_id FROM users WHERE id = ?");
 $stmt->execute([$_SESSION['user_id']]);
 $user = $stmt->fetch(PDO::FETCH_ASSOC);
 $balance = $user['sms_balance'];
-$api_key = $user['api_key'];
+$api_key = $user['api-key'];
 $sender_id = $user['sender_id'];
 
 // If the user doesn't have an API key and sender ID, they might be prompted to set them in the profile.
@@ -50,143 +50,198 @@ $unique = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
 <?php include 'templates/header.php'; ?>
 
-<div class="space-y-6">
+<div class="space-y-8 pb-10">
     <!-- Page header -->
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        <div>
-            <h2 class="text-2xl md:text-3xl font-bold">Welcome back, <?php echo htmlspecialchars($_SESSION['username']); ?> 👋</h2>
-            <p class="text-gray-600">Here's a quick look at your SMS activity</p>
-        </div>
-        <div class="flex gap-2">
-            <a href="report.php" class="px-3 py-2 rounded border text-gray-700 hover:bg-gray-50">View Reports</a>
-            <a href="analytics.php" class="px-3 py-2 rounded btn-primary">Analytics</a>
+    <div class="relative overflow-hidden rounded-2xl p-6 md:p-8" style="background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);">
+        <div class="absolute inset-0 opacity-10" style="background-image: radial-gradient(circle at 20% 50%, white 1px, transparent 1px), radial-gradient(circle at 80% 20%, white 1px, transparent 1px); background-size: 40px 40px;"></div>
+        <div class="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+                <p class="text-white/70 text-sm font-medium uppercase tracking-widest mb-1"><?php echo date('l, F j Y'); ?></p>
+                <h2 class="text-2xl md:text-3xl font-extrabold text-white">Welcome back, <?php echo htmlspecialchars($_SESSION['username']); ?></h2>
+                <p class="text-white/70 mt-1">Here's a quick look at your SMS activity</p>
+            </div>
+            <div class="flex gap-2 shrink-0">
+                <a href="report.php" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-sm font-semibold hover:bg-white/20 transition backdrop-blur-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    Reports
+                </a>
+                <a href="analytics.php" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-sm font-bold hover:bg-white/90 transition shadow-lg" style="color: var(--primary-color);">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+                    Analytics
+                </a>
+            </div>
         </div>
     </div>
 
     <div class="space-y-8">
         <div>
-                <h2 class="text-sm font-semibold text-slate-500 tracking-wide uppercase mb-3">Quick Stats</h2>
+                <h2 class="text-xs font-bold text-slate-400 tracking-widest uppercase mb-4">30-Day Quick Stats</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <!-- Sent -->
-                        <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm shadow-slate-900/5 hover:shadow-md hover:-translate-y-0.5 transition">
-                                <div class="flex items-center gap-2">
-                                    <div class="p-2 rounded-lg bg-blue-100 text-blue-600">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M2.003 5.884 11.3 10.6c.46.23 1.003.23 1.463 0l9.296-4.716A2 2 0 0 0 20.58 3H3.42a2 2 0 0 0-1.417 2.884Z"/><path d="M22 8.118l-9.3 4.716a3 3 0 0 1-2.7 0L.7 8.118A2.002 2.002 0 0 0 0 9.882V17a2 2 0 0 0 2 2h20a2 2 0 0 0 2-2V9.882a2.002 2.002 0 0 0-.7-1.764Z"/></svg>
-                                    </div>
-                                    <div>
-                                        <p class="text-xs text-gray-500">Sent (30 days)</p>
-                                        <p class="text-2xl font-bold text-custom-primary"><?php echo number_format((int)($stats['sent_count'] ?? 0)); ?></p>
-                                    </div>
+                        <div class="group relative overflow-hidden p-5 rounded-2xl bg-white border border-slate-200 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200">
+                            <div class="absolute top-0 left-0 right-0 h-0.5 rounded-t-2xl" style="background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));"></div>
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Sent</p>
+                                    <p class="text-3xl font-extrabold mt-1 text-custom-primary"><?php echo number_format((int)($stats['sent_count'] ?? 0)); ?></p>
+                                    <p class="text-xs text-slate-400 mt-1">messages delivered</p>
                                 </div>
-                        </div>
-                        <!-- Failed -->
-                        <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm shadow-slate-900/5 hover:shadow-md hover:-translate-y-0.5 transition">
-                                <div class="flex items-center gap-2">
-                                    <div class="p-2 rounded-lg bg-red-100 text-red-600">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10.011 10.011 0 0 0 12 2Zm1 15h-2v-2h2Zm0-4h-2V7h2Z"/></svg>
-                                    </div>
-                                    <div>
-                                        <p class="text-xs text-gray-500">Failed (30 days)</p>
-                                        <p class="text-2xl font-bold text-red-700"><?php echo number_format((int)($stats['failed_count'] ?? 0)); ?></p>
-                                    </div>
-                                </div>
-                        </div>
-                        <!-- Unique Recipients -->
-                        <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm shadow-slate-900/5 hover:shadow-md hover:-translate-y-0.5 transition">
-                                <div class="flex items-center gap-2">
-                                    <div class="p-2 rounded-lg bg-green-100 text-green-600">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a5 5 0 1 0-5-5 5.006 5.006 0 0 0 5 5Zm0 2c-4.337 0-8 2.21-8 4.933V21h16v-2.067C20 16.21 16.337 14 12 14Z"/></svg>
-                                    </div>
-                                    <div>
-                                        <p class="text-xs text-gray-500">Unique Recipients (30 days)</p>
-                                        <p class="text-2xl font-bold text-green-700"><?php echo number_format((int)($unique['unique_recipients'] ?? 0)); ?></p>
-                                    </div>
-                                </div>
-                        </div>
-                        <!-- Total Cost -->
-                        <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm shadow-slate-900/5 hover:shadow-md hover:-translate-y-0.5 transition">
-                                <div class="flex items-center gap-2">
-                                    <div class="p-2 rounded-lg bg-indigo-100 text-indigo-600">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1a11 11 0 1 0 11 11A11.013 11.013 0 0 0 12 1Zm1 17h-2v-2H8v-2h3v-2H9a3 3 0 0 1 0-6h1V4h2v2h3v2h-3v2h2a3 3 0 0 1 0 6h-1Z"/></svg>
-                                    </div>
-                                    <div>
-                                        <p class="text-xs text-gray-500">Total Cost (30 days)</p>
-                                        <p class="text-2xl font-bold text-custom-primary"><?php echo number_format((float)($stats['total_cost'] ?? 0), 2); ?></p>
-                                    </div>
-                                </div>
-                        </div>
-                </div>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-12 md:items-start gap-8">
-            <div class="md:col-span-8 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm shadow-slate-900/5">
-            <h3 class="text-xl font-bold mb-4">Send SMS</h3>
-                        <form id="sendSmsForm" class="space-y-4">
-                <div class="mb-4">
-                    <label for="recipient" class="block text-gray-700">Recipient Phone Number</label>
-                          <input type="text" id="recipient" name="recipient" required
-                              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
-                           placeholder="e.g. +1234567890">
-                </div>
-                <div class="mb-4">
-                    <label for="message" class="block text-gray-700">Message</label>
-                    <textarea id="message" name="message" rows="4" required
-                              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
-                              placeholder="Type your message here..."></textarea>
-                    <div class="mt-2 flex flex-wrap items-center gap-3 text-sm text-gray-600">
-                                            <span id="charCount">0 / <?php echo MAX_SMS_LENGTH; ?> chars</span>
-                                            <span id="unitCount" class="px-2 py-1 rounded bg-gray-100">Units: 0</span>
-                                            <span id="costEstimate" class="px-2 py-1 rounded bg-gray-100">Est. Cost: 0</span>
-                                            <label class="inline-flex items-center gap-2">
-                                                <input type="checkbox" id="unicode" name="unicode" class="form-checkbox">
-                                                <span>Unicode</span>
-                                            </label>
-                    </div>
-                </div>
-                <button type="submit" class="btn-primary py-3 px-6 rounded-lg shadow-lg shadow-indigo-200 hover:-translate-y-0.5 transition">
-                    Send SMS
-                </button>
-            </form>
-            </div>
-                        <div class="md:col-span-3 self-start bg-white rounded-2xl border border-slate-200 p-0 shadow-sm shadow-slate-900/5 overflow-hidden">
-                            <div class="h-1.5 bg-gradient-to-r from-[var(--primary-color)] to-[var(--secondary-color)]"></div>
-                            <div class="p-6">
-                                <h3 class="text-xl font-bold mb-3">Account Balance</h3>
-                                <div class="grid grid-cols-1 gap-4">
-                                    <div>
-                                        <p id="smsBalanceValue" class="text-3xl font-bold text-custom-primary"><?php echo number_format((float)$balance, 0); ?></p>
-                                        <p class="text-gray-600">SMS remaining</p>
-                                    </div>
-                                    <div class="flex justify-end">
-                                        <button id="topUpBtn" type="button" class="btn-primary text-white px-5 py-2 rounded-lg shadow-lg shadow-indigo-200 hover:-translate-y-0.5 transition w-full sm:w-auto">Request Top-Up</button>
-                                    </div>
+                                <div class="p-2.5 rounded-xl bg-blue-50 text-blue-600 shrink-0">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M2.003 5.884 11.3 10.6c.46.23 1.003.23 1.463 0l9.296-4.716A2 2 0 0 0 20.58 3H3.42a2 2 0 0 0-1.417 2.884Z"/><path d="M22 8.118l-9.3 4.716a3 3 0 0 1-2.7 0L.7 8.118A2.002 2.002 0 0 0 0 9.882V17a2 2 0 0 0 2 2h20a2 2 0 0 0 2-2V9.882a2.002 2.002 0 0 0-.7-1.764Z"/></svg>
                                 </div>
                             </div>
                         </div>
+                        <!-- Failed -->
+                        <div class="group relative overflow-hidden p-5 rounded-2xl bg-white border border-slate-200 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200">
+                            <div class="absolute top-0 left-0 right-0 h-0.5 rounded-t-2xl bg-gradient-to-r from-red-400 to-rose-500"></div>
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Failed</p>
+                                    <p class="text-3xl font-extrabold mt-1 text-red-600"><?php echo number_format((int)($stats['failed_count'] ?? 0)); ?></p>
+                                    <p class="text-xs text-slate-400 mt-1">delivery errors</p>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-red-50 text-red-500 shrink-0">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10.011 10.011 0 0 0 12 2Zm1 15h-2v-2h2Zm0-4h-2V7h2Z"/></svg>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Unique Recipients -->
+                        <div class="group relative overflow-hidden p-5 rounded-2xl bg-white border border-slate-200 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200">
+                            <div class="absolute top-0 left-0 right-0 h-0.5 rounded-t-2xl bg-gradient-to-r from-emerald-400 to-teal-500"></div>
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Recipients</p>
+                                    <p class="text-3xl font-extrabold mt-1 text-emerald-600"><?php echo number_format((int)($unique['unique_recipients'] ?? 0)); ?></p>
+                                    <p class="text-xs text-slate-400 mt-1">unique contacts</p>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a5 5 0 1 0-5-5 5.006 5.006 0 0 0 5 5Zm0 2c-4.337 0-8 2.21-8 4.933V21h16v-2.067C20 16.21 16.337 14 12 14Z"/></svg>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Total Cost -->
+                        <div class="group relative overflow-hidden p-5 rounded-2xl bg-white border border-slate-200 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200">
+                            <div class="absolute top-0 left-0 right-0 h-0.5 rounded-t-2xl bg-gradient-to-r from-violet-400 to-indigo-500"></div>
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Total Cost</p>
+                                    <p class="text-3xl font-extrabold mt-1 text-custom-primary"><?php echo number_format((float)($stats['total_cost'] ?? 0), 2); ?></p>
+                                    <p class="text-xs text-slate-400 mt-1">MWK spend</p>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-violet-50 text-violet-600 shrink-0">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1a11 11 0 1 0 11 11A11.013 11.013 0 0 0 12 1Zm1 17h-2v-2H8v-2h3v-2H9a3 3 0 0 1 0-6h1V4h2v2h3v2h-3v2h2a3 3 0 0 1 0 6h-1Z"/></svg>
+                                </div>
+                            </div>
+                        </div>
+                </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-12 md:items-start gap-6">
+            <!-- Send SMS Card -->
+            <div class="md:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="flex items-center gap-3 px-6 pt-6 pb-4 border-b border-slate-100">
+                    <div class="p-2 rounded-lg shrink-0" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
+                        <svg class="h-4 w-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-800">Send SMS</h3>
+                </div>
+                <form id="sendSmsForm" class="p-6 space-y-5">
+                    <div>
+                        <label for="recipient" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">Recipient Phone Number(s)</label>
+                        <textarea id="recipient" name="recipient" rows="2" required
+                            class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:border-transparent transition"
+                            style="--tw-ring-color: var(--primary-color);"
+                            placeholder="e.g. 265997011620, 0992026866"></textarea>
+                        <p class="text-xs text-slate-400 mt-1.5">Separate multiple numbers with commas</p>
+                    </div>
+                    <div>
+                        <label for="senderId" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">Sender ID</label>
+                        <input list="senderOptions" id="senderId" name="sender_id"
+                            class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:border-transparent transition"
+                            placeholder="Enter or select sender ID"
+                            value="<?php echo htmlspecialchars($sender_id); ?>">
+                        <datalist id="senderOptions">
+                            <?php if (!empty($sender_id)): ?>
+                                <option value="<?php echo htmlspecialchars($sender_id); ?>"></option>
+                            <?php endif; ?>
+                        </datalist>
+                        <p class="text-xs text-slate-400 mt-1.5">Choose or type the Sender ID to use for this message.</p>
+                    </div>
+                    <div>
+                        <label for="message" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">Message</label>
+                        <textarea id="message" name="message" rows="4" required
+                            class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:border-transparent transition"
+                            placeholder="Type your message here..."></textarea>
+                        <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                            <span id="charCount" class="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">0 / <?php echo MAX_SMS_LENGTH; ?> chars</span>
+                            <span id="unitCount" class="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">Units: 0</span>
+                            <span id="costEstimate" class="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">Est. Cost: 0</span>
+                            <label class="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                                <input type="checkbox" id="unicode" name="unicode" class="form-checkbox rounded">
+                                <span>Unicode</span>
+                            </label>
+                        </div>
+                    </div>
+                    <button type="submit" class="group inline-flex items-center gap-2 px-6 py-3 rounded-xl text-white text-sm font-bold shadow-lg transition-all duration-200 hover:-translate-y-0.5" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); box-shadow: 0 4px 14px -2px color-mix(in srgb, var(--primary-color) 40%, transparent);">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                        Send SMS
+                    </button>
+                </form>
+            </div>
+
+            <!-- Balance Card -->
+            <div class="md:col-span-4 self-start rounded-2xl overflow-hidden shadow-lg" style="background: linear-gradient(145deg, var(--primary-color) 0%, var(--secondary-color) 100%);">
+                <div class="p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <p class="text-white/70 text-xs font-bold uppercase tracking-widest">Account Balance</p>
+                        <div class="h-8 w-8 rounded-full bg-white/10 flex items-center justify-center">
+                            <svg class="h-4 w-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+                        </div>
+                    </div>
+                    <div class="mb-1">
+                        <p id="smsBalanceValue" class="text-5xl font-extrabold text-white tracking-tight"><?php echo number_format((float)$balance, 0); ?></p>
+                    </div>
+                    <p class="text-white/60 text-sm mb-6">SMS credits remaining</p>
+                    <div class="h-px bg-white/20 mb-5"></div>
+                    <a href="payments.php" id="topUpBtn" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white text-sm font-bold hover:bg-white/90 transition shadow-lg" style="color: var(--primary-color);">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        Request Top-Up
+                    </a>
+                </div>
+            </div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm shadow-slate-900/5">
-            <h3 class="text-xl font-bold mb-4">Recent SMS Logs</h3>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div class="p-2 rounded-lg shrink-0" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
+                        <svg class="h-4 w-4 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-800">Recent SMS Logs</h3>
+                </div>
+                <a href="report.php" class="text-xs font-semibold text-custom-primary hover:underline">View all →</a>
+            </div>
             <div class="overflow-x-auto">
-            <table class="min-w-full table-auto text-sm md:text-base mb-4">
+            <table class="min-w-full text-sm">
                 <thead>
-                    <tr class="bg-gray-100">
-                        <th class="px-4 py-2">Recipient</th>
-                        <th class="px-4 py-2">Message</th>
-                        <th class="px-4 py-2">Status</th>
-                        <th class="px-4 py-2">Date</th>
+                    <tr class="bg-slate-50 border-b border-slate-100">
+                        <th class="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Recipient</th>
+                        <th class="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Message</th>
+                        <th class="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Status</th>
+                        <th class="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Date</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody class="divide-y divide-slate-100">
                     <?php foreach ($logs as $log): ?>
-                    <tr>
-                        <td class="border px-4 py-2 break-all"><?php echo htmlspecialchars($log['recipient']); ?></td>
-                        <td class="border px-4 py-2 max-w-xs truncate" title="<?php echo htmlspecialchars($log['message']); ?>"><?php echo htmlspecialchars($log['message']); ?></td>
-                                                <td class="border px-4 py-2">
-                                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ring-1 <?php echo $log['status']==='sent' ? 'bg-green-50 text-green-700 ring-green-600/20' : ($log['status']==='failed' ? 'bg-red-50 text-red-700 ring-red-600/20' : 'bg-yellow-50 text-yellow-700 ring-yellow-600/20'); ?>">
-                            <?php echo htmlspecialchars(ucfirst($log['status'])); ?>
-                          </span>
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="px-5 py-3.5 font-mono text-xs text-slate-600 break-all"><?php echo htmlspecialchars($log['recipient']); ?></td>
+                        <td class="px-5 py-3.5 max-w-xs truncate text-slate-700" title="<?php echo htmlspecialchars($log['message']); ?>"><?php echo htmlspecialchars($log['message']); ?></td>
+                        <td class="px-5 py-3.5">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold <?php echo $log['status']==='sent' ? 'bg-emerald-50 text-emerald-700' : ($log['status']==='failed' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'); ?>">
+                                <span class="h-1.5 w-1.5 rounded-full <?php echo $log['status']==='sent' ? 'bg-emerald-500' : ($log['status']==='failed' ? 'bg-red-500' : 'bg-amber-500'); ?>"></span>
+                                <?php echo htmlspecialchars(ucfirst($log['status'])); ?>
+                            </span>
                         </td>
-                        <td class="border px-4 py-2"><?php echo htmlspecialchars(date('Y-m-d H:i', strtotime($log['sent_at']))); ?></td>
+                        <td class="px-5 py-3.5 text-slate-500 text-xs whitespace-nowrap"><?php echo htmlspecialchars(date('M j Y, H:i', strtotime($log['sent_at']))); ?></td>
                     </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -194,95 +249,337 @@ $unique = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
             </div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm shadow-slate-900/5">
-            <h3 class="text-xl font-bold mb-4">System Metrics</h3>
-            <div id="gatewayBalanceSection" class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm shadow-slate-900/5">
-                    <p class="text-xs text-gray-500">Gateway Balance</p>
-                    <p id="gatewayBalanceValue" class="text-2xl font-bold text-custom-primary">Loading...</p>
-                    <p class="text-gray-600 text-sm">Fetched from provider</p>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="flex items-center gap-3 px-6 pt-5 pb-4 border-b border-slate-100">
+                <div class="p-2 rounded-lg shrink-0" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
+                    <svg class="h-4 w-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                 </div>
-                <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm shadow-slate-900/5">
-                    <p class="text-xs text-gray-500">Local Balance</p>
-                    <p id="localBalanceValue" class="text-2xl font-bold text-custom-primary">Loading...</p>
-                    <p class="text-gray-600 text-sm">Internal counter</p>
-                </div>
+                <h3 class="text-base font-bold text-slate-800">System Metrics</h3>
             </div>
-            <div class="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm shadow-slate-900/5">
-                    <p class="text-xs text-gray-500">Total Messages</p>
-                    <p id="metricsTotal" class="text-xl font-semibold">—</p>
+            <div class="p-6 space-y-5">
+                <div id="gatewayBalanceSection" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="flex items-center gap-4 p-4 rounded-xl border border-slate-100 bg-slate-50">
+                        <div class="p-2.5 rounded-lg bg-blue-50 text-blue-600 shrink-0"><svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg></div>
+                        <div><p class="text-[11px] font-bold text-slate-400 uppercase tracking-wide">Gateway Balance</p><p id="gatewayBalanceValue" class="text-xl font-extrabold text-custom-primary">Loading…</p><p class="text-xs text-slate-400">From provider</p></div>
+                    </div>
+                    <div class="flex items-center gap-4 p-4 rounded-xl border border-slate-100 bg-slate-50">
+                        <div class="p-2.5 rounded-lg bg-indigo-50 text-indigo-600 shrink-0"><svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"/></svg></div>
+                        <div><p class="text-[11px] font-bold text-slate-400 uppercase tracking-wide">Local Balance</p><p id="localBalanceValue" class="text-xl font-extrabold text-custom-primary">Loading…</p><p class="text-xs text-slate-400">Internal counter</p></div>
+                    </div>
                 </div>
-                <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm shadow-slate-900/5">
-                    <p class="text-xs text-gray-500">Sent</p>
-                    <p id="metricsSent" class="text-xl font-semibold text-green-700">—</p>
-                </div>
-                <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm shadow-slate-900/5">
-                    <p class="text-xs text-gray-500">Failed</p>
-                    <p id="metricsFailed" class="text-xl font-semibold text-red-700">—</p>
-                </div>
-            </div>
-            <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm shadow-slate-900/5">
-                    <p class="text-xs text-gray-500">Today Sent</p>
-                    <p id="metricsTodaySent" class="text-lg font-medium">—</p>
-                </div>
-                <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm shadow-slate-900/5">
-                    <p class="text-xs text-gray-500">Today Failed</p>
-                    <p id="metricsTodayFailed" class="text-lg font-medium">—</p>
-                </div>
-                <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm shadow-slate-900/5">
-                    <p class="text-xs text-gray-500">Delivery Rate (30d)</p>
-                    <p id="metricsDelivery30" class="text-lg font-medium">—%</p>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div class="p-4 rounded-xl border border-slate-100 bg-slate-50">
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-1">Total Messages</p>
+                        <p id="metricsTotal" class="text-2xl font-extrabold text-slate-800">—</p>
+                    </div>
+                    <div class="p-4 rounded-xl border border-slate-100 bg-slate-50">
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-1">Sent</p>
+                        <p id="metricsSent" class="text-2xl font-extrabold text-emerald-600">—</p>
+                    </div>
+                    <div class="p-4 rounded-xl border border-slate-100 bg-slate-50">
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-1">Failed</p>
+                        <p id="metricsFailed" class="text-2xl font-extrabold text-red-600">—</p>
+                    </div>
+                    <div class="p-4 rounded-xl border border-slate-100 bg-slate-50">
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-1">Today Sent</p>
+                        <p id="metricsTodaySent" class="text-xl font-bold text-slate-700">—</p>
+                    </div>
+                    <div class="p-4 rounded-xl border border-slate-100 bg-slate-50">
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-1">Today Failed</p>
+                        <p id="metricsTodayFailed" class="text-xl font-bold text-slate-700">—</p>
+                    </div>
+                    <div class="p-4 rounded-xl border border-slate-100 bg-slate-50">
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-1">Delivery Rate (30d)</p>
+                        <p id="metricsDelivery30" class="text-xl font-bold text-custom-primary">—%</p>
+                    </div>
                 </div>
             </div>
         </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm shadow-slate-900/5">
-            <h3 class="text-xl font-bold mb-4">API Settings</h3>
-            <div class="space-y-4 text-sm md:text-base">
+        <!-- Voucher Management -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div class="p-2 rounded-lg shrink-0" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
+                        <svg class="h-4 w-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-800">My Vouchers</h3>
+                </div>
+                <!-- Voucher generation is currently disabled for users. Admins can generate vouchers from the dashboard. -->
+                <!--<button id="generateVoucherBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-sm font-bold shadow-lg transition hover:-translate-y-0.5" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">Generate Voucher</button>-->
+            </div>
+            <div id="voucherList" class="overflow-x-auto p-2">
+                <p class="text-slate-400 text-sm p-4">Loading vouchers…</p>
+            </div>
+        </div>
+
+        <!-- Generate Voucher Modal --
+        <div id="genVoucherBackdrop" class="fixed inset-0 bg-black/30 backdrop-blur-sm hidden z-40"></div>
+        <div id="genVoucherModal" class="fixed inset-0 hidden z-50 flex items-center justify-center p-4">
+            <div class="bg-white/80 backdrop-blur-lg rounded-2xl border border-white/20 shadow-2xl w-full max-w-sm">
+                <div class="flex items-center justify-between p-4 border-b">
+                    <h3 class="text-lg font-semibold">Generate Voucher</h3>
+                    <button id="genVoucherClose" type="button" class="text-gray-500 hover:text-gray-700" aria-label="Close">✕</button>
+                </div>
+                <form id="genVoucherForm" class="p-4 space-y-4">
+                    <div>
+                        <label for="genVoucherAmount" class="block text-sm text-gray-700 mb-1">Amount (MWK)</label>
+                        <input type="number" step="1" min="1" id="genVoucherAmount" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent" placeholder="e.g. 1000" required>
+                    </div>
+                    <div id="genVoucherResult" class="hidden p-3 rounded-xl bg-green-50 border border-green-200">
+                        <p class="text-sm text-green-800 mb-1">Voucher Generated!</p>
+                        <p class="text-lg font-bold text-green-900" id="genVoucherCode">—</p>
+                        <p class="text-xs text-green-700 mt-1">Use the Redeem button in the table below to apply this voucher.</p>
+                    </div>
+                    <div id="genVoucherError" class="hidden p-3 rounded-xl bg-red-50 border border-red-200">
+                        <p class="text-sm text-red-800" id="genVoucherErrorMsg">—</p>
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" class="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300" onclick="document.getElementById('genVoucherClose').click()">Cancel</button>
+                        <button type="submit" id="genVoucherSubmitBtn" class="px-4 py-2 rounded-lg btn-primary shadow-lg shadow-indigo-200">Generate</button>
+                    </div>
+                </form>
+            </div>
+        </div>-->
+
+        <!-- Redeem Confirm Modal --
+        <div id="redeemBackdrop" class="fixed inset-0 bg-black/30 backdrop-blur-sm hidden z-40"></div>
+        <div id="redeemModal" class="fixed inset-0 hidden z-50 flex items-center justify-center p-4">
+            <div class="bg-white/80 backdrop-blur-lg rounded-2xl border border-white/20 shadow-2xl w-full max-w-sm">
+                <div class="flex items-center justify-between p-4 border-b">
+                    <h3 class="text-lg font-semibold">Redeem Voucher</h3>
+                    <button id="redeemClose" type="button" class="text-gray-500 hover:text-gray-700" aria-label="Close">✕</button>
+                </div>
+                <div class="p-4 space-y-3">
+                    <p class="text-sm text-gray-700">Are you sure you want to redeem voucher:</p>
+                    <p class="text-lg font-bold text-custom-primary" id="redeemVoucherCode">—</p>
+                    <p class="text-sm text-gray-500">Amount: <span id="redeemVoucherAmount">—</span></p>
+                    <div id="redeemResult" class="hidden"></div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" class="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300" onclick="document.getElementById('redeemClose').click()">Cancel</button>
+                        <button type="button" id="redeemConfirmBtn" class="px-4 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-200">Redeem</button>
+                    </div>
+                </div>
+            </div>
+        </div>-->
+
+        <script>
+        (function(){
+            function loadVouchers(){
+                fetch('api/list_vouchers.php')
+                .then(r => r.json())
+                .then(data => {
+                    const container = document.getElementById('voucherList');
+                    if (!container) return;
+                    if (!data.success || !data.vouchers || data.vouchers.length === 0) {
+                        container.innerHTML = '<p class="text-slate-400 text-sm p-4">No vouchers yet.</p>';
+                        return;
+                    }
+                    let html = '<table class="min-w-full text-sm"><thead><tr class="bg-slate-50 border-b border-slate-100">';
+                    html += '<th class="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Voucher Code</th>';
+                    html += '<th class="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Amount (MWK)</th>';
+                    html += '<th class="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Status</th>';
+                    html += '<th class="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Created</th>';
+                    html += '<th class="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Action</th>';
+                    html += '</tr></thead><tbody class="divide-y divide-slate-100">';
+                    data.vouchers.forEach(v => {
+                        const statusClass = v.status === 'redeemed'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : v.status === 'expired'
+                            ? 'bg-red-50 text-red-700'
+                            : 'bg-amber-50 text-amber-700';
+                        const dot = v.status === 'redeemed' ? 'bg-emerald-500' : v.status === 'expired' ? 'bg-red-500' : 'bg-amber-500';
+                        html += '<tr class="hover:bg-slate-50 transition-colors">';
+                        html += '<td class="px-5 py-3.5 font-mono text-xs text-slate-700">' + escHtml(v.voucher_code) + '</td>';
+                        html += '<td class="px-5 py-3.5 font-semibold text-slate-700">' + Number(v.amount).toLocaleString() + '</td>';
+                        html += '<td class="px-5 py-3.5"><span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ' + statusClass + '"><span class="h-1.5 w-1.5 rounded-full ' + dot + '"></span>' + capitalize(v.status) + '</span></td>';
+                        html += '<td class="px-5 py-3.5 text-slate-500 text-xs whitespace-nowrap">' + formatDate(v.created_at) + '</td>';
+                        html += '<td class="px-5 py-3.5">';
+                        if (v.status === 'pending') {
+                            html += '<button type="button" class="redeem-btn px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow transition" data-code="' + escAttr(v.voucher_code) + '" data-amount="' + escAttr(v.amount) + '">Redeem</button>';
+                        } else if (v.status === 'redeemed') {
+                            html += '<span class="text-xs text-slate-400">Redeemed</span>';
+                        } else {
+                            html += '<span class="text-xs text-slate-400">—</span>';
+                        }
+                        html += '</td></tr>';
+                    });
+                    html += '</tbody></table>';
+                    container.innerHTML = html;
+
+                    // Attach redeem buttons
+                    container.querySelectorAll('.redeem-btn').forEach(btn => {
+                        btn.addEventListener('click', function(){
+                            openRedeemModal(this.dataset.code, this.dataset.amount);
+                        });
+                    });
+                })
+                .catch(() => {
+                    const c = document.getElementById('voucherList');
+                    if (c) c.innerHTML = '<p class="text-red-500 text-sm">Failed to load vouchers.</p>';
+                });
+            }
+
+            function escHtml(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+            function escAttr(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;'); }
+            function capitalize(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+            function formatDate(s){ if(!s) return '—'; try{ return new Date(s).toLocaleString(); }catch(e){ return s; } }
+
+            // ── Generate Voucher Modal ──
+            const genBtn = document.getElementById('generateVoucherBtn');
+            const genModal = document.getElementById('genVoucherModal');
+            const genBackdrop = document.getElementById('genVoucherBackdrop');
+            const genClose = document.getElementById('genVoucherClose');
+            const genForm = document.getElementById('genVoucherForm');
+            const genResult = document.getElementById('genVoucherResult');
+            const genError = document.getElementById('genVoucherError');
+            const genCode = document.getElementById('genVoucherCode');
+            const genErrorMsg = document.getElementById('genVoucherErrorMsg');
+            const genSubmitBtn = document.getElementById('genVoucherSubmitBtn');
+
+            function openGenModal(){ genModal && genModal.classList.remove('hidden'); genBackdrop && genBackdrop.classList.remove('hidden'); genResult && genResult.classList.add('hidden'); genError && genError.classList.add('hidden'); }
+            function closeGenModal(){ genModal && genModal.classList.add('hidden'); genBackdrop && genBackdrop.classList.add('hidden'); }
+            genBtn && genBtn.addEventListener('click', openGenModal);
+            genClose && genClose.addEventListener('click', closeGenModal);
+            genBackdrop && genBackdrop.addEventListener('click', closeGenModal);
+
+            genForm && genForm.addEventListener('submit', function(e){
+                e.preventDefault();
+                const amount = parseFloat(document.getElementById('genVoucherAmount').value) || 0;
+                if (amount <= 0) { alert('Enter a valid amount'); return; }
+                genSubmitBtn && (genSubmitBtn.disabled = true);
+                genSubmitBtn && (genSubmitBtn.textContent = 'Generating...');
+                genResult && genResult.classList.add('hidden');
+                genError && genError.classList.add('hidden');
+
+                fetch('api/generate_and_redeem_voucher.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'generate', amount: amount })
+                })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success && data.voucher) {
+                        genCode && (genCode.textContent = data.voucher);
+                        genResult && genResult.classList.remove('hidden');
+                        loadVouchers();
+                    } else {
+                        genErrorMsg && (genErrorMsg.textContent = data.message || 'Failed to generate voucher');
+                        genError && genError.classList.remove('hidden');
+                    }
+                })
+                .catch(() => {
+                    genErrorMsg && (genErrorMsg.textContent = 'Network error');
+                    genError && genError.classList.remove('hidden');
+                })
+                .finally(() => {
+                    genSubmitBtn && (genSubmitBtn.disabled = false);
+                    genSubmitBtn && (genSubmitBtn.textContent = 'Generate');
+                });
+            });
+
+            // ── Redeem Modal ──
+            const redeemModal = document.getElementById('redeemModal');
+            const redeemBackdrop = document.getElementById('redeemBackdrop');
+            const redeemClose = document.getElementById('redeemClose');
+            const redeemCodeEl = document.getElementById('redeemVoucherCode');
+            const redeemAmountEl = document.getElementById('redeemVoucherAmount');
+            const redeemConfirmBtn = document.getElementById('redeemConfirmBtn');
+            const redeemResult = document.getElementById('redeemResult');
+            let redeemCurrentCode = '';
+
+            function openRedeemModal(code, amount){
+                redeemCurrentCode = code;
+                redeemCodeEl && (redeemCodeEl.textContent = code);
+                redeemAmountEl && (redeemAmountEl.textContent = 'MWK ' + Number(amount).toLocaleString());
+                redeemResult && (redeemResult.innerHTML = '');
+                redeemResult && redeemResult.classList.add('hidden');
+                redeemConfirmBtn && (redeemConfirmBtn.disabled = false);
+                redeemModal && redeemModal.classList.remove('hidden');
+                redeemBackdrop && redeemBackdrop.classList.remove('hidden');
+            }
+            function closeRedeemModal(){ redeemModal && redeemModal.classList.add('hidden'); redeemBackdrop && redeemBackdrop.classList.add('hidden'); }
+            redeemClose && redeemClose.addEventListener('click', closeRedeemModal);
+            redeemBackdrop && redeemBackdrop.addEventListener('click', closeRedeemModal);
+
+            redeemConfirmBtn && redeemConfirmBtn.addEventListener('click', function(){
+                if (!redeemCurrentCode) return;
+                redeemConfirmBtn.disabled = true;
+                redeemConfirmBtn.textContent = 'Redeeming...';
+                redeemResult && (redeemResult.innerHTML = '');
+                redeemResult && redeemResult.classList.add('hidden');
+
+                fetch('api/generate_and_redeem_voucher.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'redeem', voucher_code: redeemCurrentCode })
+                })
+                .then(r => r.json())
+                .then(data => {
+                    redeemResult && redeemResult.classList.remove('hidden');
+                    if (data.success) {
+                        redeemResult.innerHTML = '<p class="text-sm text-green-700 p-2 bg-green-50 rounded-lg">Voucher redeemed successfully! +' + (data.units||0) + ' SMS units added.</p>';
+                        redeemConfirmBtn.classList.add('hidden');
+                        loadVouchers();
+                        // Refresh balance display
+                        const balEl = document.getElementById('smsBalanceValue');
+                        if (balEl) {
+                            fetch('api/get_balance.php').then(r=>r.json()).then(b=>{
+                                if(b.success) balEl.textContent = Number(b.local_balance).toLocaleString();
+                            }).catch(()=>{});
+                        }
+                    } else {
+                        redeemResult.innerHTML = '<p class="text-sm text-red-700 p-2 bg-red-50 rounded-lg">' + escHtml(data.message || 'Redeem failed') + '</p>';
+                    }
+                })
+                .catch(() => {
+                    redeemResult && redeemResult.classList.remove('hidden');
+                    redeemResult.innerHTML = '<p class="text-sm text-red-700 p-2 bg-red-50 rounded-lg">Network error</p>';
+                })
+                .finally(() => {
+                    redeemConfirmBtn.disabled = false;
+                    redeemConfirmBtn.textContent = 'Redeem';
+                });
+            });
+
+            // Initial load
+            document.addEventListener('DOMContentLoaded', loadVouchers);
+        })();
+        </script>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="flex items-center gap-3 px-6 pt-5 pb-4 border-b border-slate-100">
+                <div class="p-2 rounded-lg shrink-0" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
+                    <svg class="h-4 w-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                </div>
+                <h3 class="text-base font-bold text-slate-800">API Settings</h3>
+            </div>
+            <div class="p-6 space-y-5">
                 <div>
-                    <label class="block text-gray-700 mb-1"><strong>API Key</strong></label>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">API Key</label>
                     <div class="flex items-center gap-2">
-                        <input id="apiKeyMasked" type="password" value="<?php echo $api_key ? '••••••••••' : 'Not set'; ?>" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg bg-gray-50" disabled>
+                        <input id="apiKeyMasked" type="password" value="<?php echo $api_key ? '••••••••••' : 'Not set'; ?>" class="flex-1 px-4 py-3 border border-slate-200 rounded-xl bg-slate-50 text-sm text-slate-600 font-mono" disabled>
                         <?php if ($api_key): ?>
-                        <button id="revealApiKeyBtn" class="px-3 py-2 rounded-lg btn-primary">View</button>
+                        <button id="revealApiKeyBtn" class="px-4 py-3 rounded-xl text-white text-sm font-semibold transition hover:-translate-y-0.5" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">View</button>
                         <?php endif; ?>
                     </div>
                 </div>
-                <p class="mb-2"><strong>Sender ID:</strong> <?php echo $sender_id ? htmlspecialchars($sender_id) : 'Not set'; ?></p>
+                <div class="flex items-center gap-3 p-4 rounded-xl border border-slate-100 bg-slate-50">
+                    <div class="p-2 rounded-lg bg-emerald-50 text-emerald-600 shrink-0"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207"/></svg></div>
+                    <div>
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wide">Sender ID</p>
+                        <p class="text-sm font-semibold text-slate-700"><?php echo $sender_id ? htmlspecialchars($sender_id) : '<span class="text-slate-400 font-normal">Not set</span>'; ?></p>
+                    </div>
+                </div>
+                <a href="profile.php" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white text-sm font-bold shadow-lg transition hover:-translate-y-0.5" style="background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 4px 14px -2px rgba(16,185,129,0.35);">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    Update Profile
+                </a>
             </div>
-            <br>
-            <a href="profile.php" class="bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded-lg shadow-lg shadow-green-200 hover:-translate-y-0.5 transition">Update Profile</a>
         </div>
     </div>
 </div>
 
 <script>
-document.getElementById('sendSmsForm').addEventListener('submit', function(e) {
-    e.preventDefault();
-    
-    const formData = new FormData(this);
-    formData.append('user_id', <?php echo $_SESSION['user_id']; ?>);
-    
-    fetch('api/send_sms.php', {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert('SMS sent successfully!');
-            // Optionally, refresh the page or update the balance and logs
-            location.reload();
-        } else {
-            alert('Failed to send SMS: ' + data.message);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        alert('An error occurred.');
-    });
-});
 
 // Live message helpers
 document.addEventListener('DOMContentLoaded', function(){
@@ -977,6 +1274,108 @@ document.addEventListener('click', function(e){
     } catch (err) { console && console.error && console.error('Fallback topUp handler error', err); }
 });
 </script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    // ── Char / unit counter ──────────────────────────────────────────────
+    const messageEl   = document.getElementById('message');
+    const charCount   = document.getElementById('charCount');
+    const unitCount   = document.getElementById('unitCount');
+    const costEl      = document.getElementById('costEstimate');
+    const unicodeEl   = document.getElementById('unicode');
+    const MAX_LEN     = <?php echo (int)MAX_SMS_LENGTH; ?>;
+    const SMS_RATE    = <?php echo (int)DEFAULT_SMS_RATE; ?>;
+
+    function updateCounter() {
+        const isUnicode = unicodeEl && unicodeEl.checked;
+        const segLen    = isUnicode ? 70 : MAX_LEN;
+        const len       = messageEl.value.length;
+        const units     = len === 0 ? 0 : Math.ceil(len / segLen);
+        const cost      = units * SMS_RATE;
+
+        if (charCount) charCount.textContent = len + ' / ' + MAX_LEN + ' chars';
+        if (unitCount) unitCount.textContent = 'Units: ' + units;
+        if (costEl)    costEl.textContent    = 'Est. Cost: ' + cost;
+    }
+
+    if (messageEl) messageEl.addEventListener('input', updateCounter);
+    if (unicodeEl) unicodeEl.addEventListener('change', updateCounter);
+
+    // ── Send SMS form ────────────────────────────────────────────────────
+    const form = document.getElementById('sendSmsForm');
+    if (!form) return;
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        const recipient = (document.getElementById('recipient').value || '').trim();
+        const message   = (messageEl.value || '').trim();
+        const senderEl  = document.getElementById('senderId');
+        const isUnicode = unicodeEl ? unicodeEl.checked : false;
+        const sender_id = senderEl && senderEl.value.trim() !== '' ? senderEl.value.trim() : undefined;
+
+        if (!recipient || !message) {
+            window.showToast('error', 'Validation Error', 'Please enter recipient(s) and a message.', 5000);
+            return;
+        }
+
+        const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn) {
+            submitBtn.disabled    = true;
+            submitBtn.textContent = 'Sending...';
+        }
+
+        const payload = { recipient, message };
+        if (isUnicode)               payload.unicode   = true;
+        if (sender_id !== undefined) payload.sender_id = sender_id;
+
+        fetch('/sms-gateway/api/send_sms.php', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body:    JSON.stringify(payload)
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (submitBtn) {
+                submitBtn.disabled    = false;
+                submitBtn.textContent = 'Send SMS';
+            }
+
+            if (data.success) {
+                const unitInfo = data.units
+                    ? data.units + ' unit' + (data.units > 1 ? 's' : '') + ' used'
+                    : '';
+                window.showToast('success', 'SMS Sent Successfully!', unitInfo, 5000);
+
+                // Update balance display
+                const balEl = document.getElementById('smsBalanceValue');
+                if (balEl && data.units) {
+                    const current = parseInt(balEl.textContent.replace(/,/g, ''), 10) || 0;
+                    balEl.textContent = Math.max(0, current - data.units).toLocaleString();
+                }
+
+                // Clear form
+                document.getElementById('recipient').value = '';
+                messageEl.value = '';
+                if (unicodeEl) unicodeEl.checked = false;
+                updateCounter(); // reset counter display
+
+            } else {
+                window.showToast('error', 'SMS Failed', data.message || 'Unknown error', 8000);
+            }
+        })
+        .catch(error => {
+            if (submitBtn) {
+                submitBtn.disabled    = false;
+                submitBtn.textContent = 'Send SMS';
+            }
+            console.error('SMS send error:', error);
+            window.showToast('error', 'Network Error', 'Could not reach the server.', 8000);
+        });
+    });
+
+});
+</script>
 
 <!-- Reveal API Key Modal -->
 <div id="revealBackdrop" class="fixed inset-0 bg-black/30 backdrop-blur-sm hidden z-40"></div>
@@ -1005,5 +1404,7 @@ document.addEventListener('click', function(e){
         </div>
     </div>
     </div>
+
+
 
 <?php include 'templates/footer.php'; ?>

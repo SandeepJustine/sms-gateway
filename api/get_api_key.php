@@ -22,7 +22,7 @@ if ($password === '') {
 }
 
 try {
-    $stmt = $pdo->prepare('SELECT password, api_key FROM users WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT password, `api-key` as api_key FROM users WHERE id = ?');
     $stmt->execute([$_SESSION['user_id']]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$user) {

@@ -58,199 +58,179 @@ function configureCurlSSL($ch) {
 
 function sendSMS($user_id, $recipient, $message, $options = []) {
     global $pdo;
-    
-    // Get user's API key, sender_id, and sms_balance
-    $stmt = $pdo->prepare("SELECT api_key, sender_id, sms_balance FROM users WHERE id = ?");
+
+    // ─── 1. Fetch user credentials & balance ───────────────────────────────
+    $stmt = $pdo->prepare("SELECT `api-key` AS api_key, sender_id, sms_balance FROM users WHERE id = ?");
     $stmt->execute([$user_id]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
-    
+
     if (!$user) {
         return ['success' => false, 'message' => 'User not found.'];
     }
-    
-    $api_key = $user['api_key'];
-    $sender_id = $user['sender_id'];
-    $sms_balance = (int)$user['sms_balance'];
-    
+
+    $api_key      = trim($user['api_key']);
+    $sender_id    = trim($user['sender_id']);
+    $sms_balance  = (int)$user['sms_balance'];
+
     if (empty($api_key) || empty($sender_id)) {
-        return ['success' => false, 'message' => 'API key or Sender ID not set.'];
+        return ['success' => false, 'message' => 'API key or Sender ID not configured.'];
     }
-    
-    if ($sms_balance <= 0) {
-        return ['success' => false, 'message' => 'Insufficient balance.'];
-    }
-    
-    // Call the SMS gateway API (tech265)
-    $route = isset($options['route']) ? trim((string)$options['route']) : '9800';
-    $url = TECH265_BASE_URL . '/sms/' . $route;
 
-    // Build JSON payload expected by the gateway
-    // Determine sender/from
-    $from = isset($options['sender_id']) && $options['sender_id'] !== null
+    // ─── 2. Resolve sender ID (allow override via $options) ────────────────
+    $from = !empty($options['sender_id'])
         ? (string)$options['sender_id']
-        : (isset($options['from']) && $options['from'] !== null ? (string)$options['from'] : $sender_id);
+        : (!empty($options['from']) ? (string)$options['from'] : $sender_id);
 
-    // Build payload with confirmed provider keys
-    $payload = [
-        'to'      => $recipient,
-        'message' => $message,
-        'from'    => $from,
-    ];
+    // ─── 3. Calculate message units (segments) ─────────────────────────────
+    $unicode    = isset($options['unicode']) && $options['unicode'];
+    $segmentLen = $unicode ? 70 : 160;
+    $msgLen     = mb_strlen((string)$message, 'UTF-8');
+    $units      = max(1, (int)ceil($msgLen / $segmentLen));
 
-    // Optional parameters
-    if (isset($options['unicode'])) {
-        $payload['unicode'] = (bool)$options['unicode'];
-    }
-    if (isset($options['dlr_url'])) {
-        $payload['dlr_url'] = (string)$options['dlr_url'];
-    }
-    if (isset($options['schedule_time'])) {
-        $payload['schedule_time'] = (string)$options['schedule_time'];
-    }
-    if (isset($options['country_code'])) {
-        $payload['country_code'] = (string)$options['country_code'];
+    // ─── 4. Check balance ──────────────────────────────────────────────────
+    if ($sms_balance <= 0) {
+        return ['success' => false, 'message' => 'Insufficient SMS balance.'];
     }
 
-    // Compute units and cost based on message length
-    $segmentLen = (isset($options['unicode']) && $options['unicode']) ? 70 : (int)MAX_SMS_LENGTH;
-    $msgLen = function_exists('mb_strlen') ? mb_strlen((string)$message, 'UTF-8') : strlen((string)$message);
-    $units = max(1, (int)ceil($msgLen / max(1, (int)$segmentLen)));
-    $cost = (int)($units * (int)DEFAULT_SMS_RATE);
     if ($sms_balance < $units) {
-        return ['success' => false, 'message' => 'Insufficient balance for multi-part message.', 'required_units' => $units, 'available_units' => $sms_balance];
+        return [
+            'success'         => false,
+            'message'         => 'Insufficient balance for multi-part message.',
+            'required_units'  => $units,
+            'available_units' => $sms_balance,
+        ];
     }
 
-    $ch = curl_init($url);
-    curl_setopt($ch, CURLOPT_POST, true);
-    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 20);
-    $insecure = configureCurlSSL($ch);
-    // Try multiple header variants to satisfy provider auth expectations
-    $headerVariants = [
-        [
-            'Authorization: Bearer ' . $api_key,
-            'Content-Type: application/json',
-            'Accept: application/json',
-        ],
-        [
-            'Authorization: ' . $api_key,
-            'Content-Type: application/json',
-            'Accept: application/json',
-        ],
-        [
-            'X-API-KEY: ' . $api_key,
-            'Content-Type: application/json',
-            'Accept: application/json',
-        ],
-    ];
+    // ─── 5. Build request ──────────────────────────────────────────────────
+    $url = 'https://sms.hostingmw.store/api/messaging/bulk';
 
-    $response = false;
-    $curlErr = '';
-    $httpCode = 0;
-    gateway_log('sendSMS.request', [
-        'url' => $url,
-        'route' => $route,
-        'headers_tried' => ['Authorization: Bearer','Authorization','X-API-KEY'],
-        'api_key' => mask_api_key($api_key),
-        'ssl_insecure' => $insecure,
+    $payload = json_encode([
+        [
+            'recipients' => (string)$recipient,
+            'message'    => (string)$message,
+        ]
     ]);
 
-    foreach ($headerVariants as $headers) {
-        curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-        $response = curl_exec($ch);
-        $curlErr = curl_error($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        // If unauthorized or missing key hints, try next variant
-        if ($response !== false) {
-            $tmp = json_decode($response, true);
-            $msg = is_array($tmp) ? strtolower((string)($tmp['message'] ?? '')) : strtolower((string)$response);
-            if ($httpCode === 401 || $httpCode === 403 || strpos($msg, 'api key is missing') !== false) {
-                gateway_log('sendSMS.auth_retry', [
-                    'http_code' => $httpCode,
-                    'message' => $msg,
-                ]);
-                continue;
-            }
-            // Got a meaningful response (even if error) — break
-            break;
-        }
-    }
+    $headers = [
+        'Content-Type: application/json',
+        'api-key: '  . $api_key,
+        'senderID: ' . $from,
+    ];
+
+    // ─── 6. Send via cURL ──────────────────────────────────────────────────
+    $ch = curl_init();
+    curl_setopt_array($ch, [
+        CURLOPT_URL            => $url,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_ENCODING       => '',
+        CURLOPT_MAXREDIRS      => 10,
+        CURLOPT_TIMEOUT        => 30,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_HTTP_VERSION   => CURL_HTTP_VERSION_1_1,
+        CURLOPT_CUSTOMREQUEST  => 'POST',
+        CURLOPT_POSTFIELDS     => $payload,
+        CURLOPT_HTTPHEADER     => $headers,
+        // SSL — set to false in production if you have a valid cert
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => false,
+    ]);
+
+    $response  = curl_exec($ch);
+    $curlErr   = curl_error($ch);
+    $httpCode  = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
 
+    // ─── 7. Handle cURL failure ────────────────────────────────────────────
     if ($response === false) {
-        gateway_log('sendSMS.error', [
-            'curl_error' => $curlErr,
-        ]);
-        // Log failed attempt with computed units (cost remains 0)
-        $stmt = $pdo->prepare("INSERT INTO sms_logs (user_id, recipient, message, message_count, cost, status) VALUES (?, ?, ?, ?, 0, 'failed')");
-        $stmt->execute([$user_id, $recipient, $message, $units]);
+        logSMS($pdo, $user_id, $recipient, $message, $units, 0, 'failed');
         return ['success' => false, 'message' => 'cURL error: ' . ($curlErr ?: 'Unknown error')];
     }
 
-    // Parse JSON response
+    // ─── 8. Parse response ─────────────────────────────────────────────────
     $responseData = json_decode($response, true);
-    
-    // Determine success heuristically: look for common success markers
+
     $isSuccess = false;
     if ($httpCode === 200) {
         if (is_array($responseData)) {
-            // Common patterns: { success: true } or { status: 'success'|'ok' }
-            if ((isset($responseData['success']) && $responseData['success'] === true) ||
-                (isset($responseData['status']) && in_array(strtolower((string)$responseData['status']), ['success','ok']))) {
+            if (
+                (isset($responseData['success']) && $responseData['success'] === true) ||
+                (isset($responseData['status'])  && in_array(strtolower((string)$responseData['status']), ['success', 'ok']))
+            ) {
                 $isSuccess = true;
             }
         } else {
-            // If not JSON but 200 OK, consider it success unless specified otherwise
+            // Non-JSON 200 response — treat as success
             $isSuccess = true;
         }
     }
 
-    gateway_log('sendSMS.response', [
-        'http_code' => $httpCode,
-        'success' => $isSuccess,
-        'provider_status' => is_array($responseData) ? ($responseData['status'] ?? '') : '',
-        'provider_message' => is_array($responseData) ? ($responseData['message'] ?? '') : '',
-    ]);
-
+    // ─── 9. On success — deduct balance & log ─────────────────────────────
     if ($isSuccess) {
-        // Deduct message units from balance
+        $cost        = $units * (int)DEFAULT_SMS_RATE;
         $new_balance = max(0, $sms_balance - $units);
+
+        // Deduct from user balance
         $stmt = $pdo->prepare("UPDATE users SET sms_balance = ? WHERE id = ?");
         $stmt->execute([$new_balance, $user_id]);
 
-        // Log the SMS with costing
-        $stmt = $pdo->prepare("INSERT INTO sms_logs (user_id, recipient, message, message_count, cost, status) VALUES (?, ?, ?, ?, ?, 'sent')");
-        $stmt->execute([$user_id, $recipient, $message, $units, $cost]);
+        // Log SMS
+        logSMS($pdo, $user_id, $recipient, $message, $units, $cost, 'sent');
 
-        // Record financial charge in balance_history (amount = cost), using currency projection from unit balance
+        // Record in balance history
         try {
-            $prev_currency = (float)($sms_balance * (int)DEFAULT_SMS_RATE);
-            $new_currency = (float)($new_balance * (int)DEFAULT_SMS_RATE);
-            $desc = sprintf('SMS charge: %d unit(s) to %s', $units, (string)$recipient);
-            $stmt = $pdo->prepare("INSERT INTO balance_history (user_id, transaction_type, amount, previous_balance, new_balance, description) VALUES (?, 'sms_charge', ?, ?, ?, ?)");
+            $prev_currency = (float)($sms_balance  * (int)DEFAULT_SMS_RATE);
+            $new_currency  = (float)($new_balance   * (int)DEFAULT_SMS_RATE);
+            $desc          = sprintf('SMS charge: %d unit(s) to %s', $units, (string)$recipient);
+
+            $stmt = $pdo->prepare("
+                INSERT INTO balance_history 
+                    (user_id, transaction_type, amount, previous_balance, new_balance, description) 
+                VALUES 
+                    (?, 'sms_charge', ?, ?, ?, ?)
+            ");
             $stmt->execute([$user_id, (float)$cost, $prev_currency, $new_currency, $desc]);
         } catch (Exception $e) {
             error_log('balance_history insert failed: ' . $e->getMessage());
         }
 
-        return ['success' => true, 'message' => 'SMS sent successfully.', 'units' => $units, 'cost' => $cost];
-    } else {
-        // Log the failed attempt
-        $stmt = $pdo->prepare("INSERT INTO sms_logs (user_id, recipient, message, message_count, cost, status) VALUES (?, ?, ?, ?, 0, 'failed')");
-        $stmt->execute([$user_id, $recipient, $message, $units]);
-        
-        $error = 'Unknown error';
-        if (is_array($responseData)) {
-            $error = isset($responseData['message']) ? $responseData['message'] : (isset($responseData['error']) ? $responseData['error'] : $error);
-        } elseif (!empty($response)) {
-            $error = $response;
-        }
-        gateway_log('sendSMS.fail', [
-            'http_code' => $httpCode,
-            'error' => $error,
-        ]);
-        return ['success' => false, 'message' => 'SMS gateway error: ' . $error, 'http_code' => $httpCode];
+        return [
+            'success' => true,
+            'message' => 'SMS sent successfully.',
+            'units'   => $units,
+            'cost'    => $cost,
+        ];
+    }
+
+    // ─── 10. On failure — log & return error ──────────────────────────────
+    logSMS($pdo, $user_id, $recipient, $message, $units, 0, 'failed');
+
+    $error = 'Unknown error';
+    if (is_array($responseData)) {
+        $error = $responseData['message'] ?? $responseData['error'] ?? $error;
+    } elseif (!empty($response)) {
+        $error = $response;
+    }
+
+    return [
+        'success'   => false,
+        'message'   => 'SMS gateway error: ' . $error,
+        'http_code' => $httpCode,
+    ];
+}
+
+
+// ─── Helper: insert SMS log row ───────────────────────────────────────────────
+function logSMS($pdo, $user_id, $recipient, $message, $units, $cost, $status) {
+    try {
+        $stmt = $pdo->prepare("
+            INSERT INTO sms_logs 
+                (user_id, recipient, message, message_count, cost, status) 
+            VALUES 
+                (?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->execute([$user_id, $recipient, $message, $units, $cost, $status]);
+    } catch (Exception $e) {
+        error_log('sms_logs insert failed: ' . $e->getMessage());
     }
 }
 
@@ -259,139 +239,101 @@ function sendSMS($user_id, $recipient, $message, $options = []) {
  * Returns an associative array: [success => bool, balance => float|int, raw => mixed, http_code => int, message => string]
  */
 function fetchGatewayBalance($api_key) {
-    $url = TECH265_BASE_URL . '/balance';
+    $url = TECH265_BASE_URL . '/credit_balance';
 
-    // Try multiple header variants to satisfy provider auth expectations
-    $headerVariants = [
-        // Prefer Bearer per provider confirmation
-        [
-            'Authorization: Bearer ' . $api_key,
-            'Accept: application/json',
-        ],
-        // Raw API key in Authorization header
-        [
-            'Authorization: ' . $api_key,
-            'Accept: application/json',
-        ],
-        // X-API-KEY custom header
-        [
-            'X-API-KEY: ' . $api_key,
-            'Accept: application/json',
-        ],
-    ];
-
-    $lastResult = [
-        'success' => false,
-        'balance' => null,
-        'raw' => null,
-        'http_code' => 0,
-        'message' => '',
-        'status' => '',
+    $headers = [
+        'api-key: ' . $api_key,
+        'Accept: application/json',
     ];
 
     gateway_log('balance.request', [
         'url' => $url,
-        'headers_tried' => ['Authorization: Bearer','Authorization','X-API-KEY'],
+        'header' => 'api-key',
         'api_key' => mask_api_key($api_key),
     ]);
 
-    foreach ($headerVariants as $headers) {
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_HTTPGET, true);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 20);
-        $insecure = configureCurlSSL($ch);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+    $ch = curl_init($url);
+    curl_setopt($ch, CURLOPT_HTTPGET, true);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 20);
+    $insecure = configureCurlSSL($ch);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
 
-        $response = curl_exec($ch);
-        $curlErr = curl_error($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+    $response = curl_exec($ch);
+    $curlErr = curl_error($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
 
-        if ($response === false) {
-            gateway_log('balance.error', [
-                'curl_error' => $curlErr,
-                'ssl_insecure' => $insecure,
-            ]);
-            $lastResult = [
-                'success' => false,
-                'message' => 'cURL error: ' . ($curlErr ?: 'Unknown error'),
-                'http_code' => $httpCode ?: 0,
-            ];
-            // Try next variant
-            continue;
-        }
-
-        $data = json_decode($response, true);
-        $balance = null;
-        $message = '';
-        $success = false;
-        $status = '';
-
-        if (is_array($data)) {
-            $status = isset($data['status']) ? (string)$data['status'] : '';
-            $message = isset($data['message']) ? (string)$data['message'] : '';
-
-            if (isset($data['balance'])) {
-                $balance = $data['balance'];
-            } elseif (isset($data['credits'])) {
-                $balance = $data['credits'];
-            } elseif (isset($data['data']['balance'])) {
-                $balance = $data['data']['balance'];
-            }
-
-            if ($httpCode === 200 && (
-                (isset($data['status']) && in_array(strtolower((string)$data['status']), ['ok','success'])) ||
-                ($balance !== null)
-            )) {
-                $success = true;
-            }
-        } else {
-            if (is_numeric(trim($response))) {
-                $balance = (float)trim($response);
-                $success = true;
-            } else {
-                $message = (string)$response;
-            }
-        }
-
-        $result = [
-            'success' => $success,
-            'balance' => $balance,
-            'raw' => $data ?? $response,
-            'http_code' => $httpCode,
-            'message' => $message,
-            'status' => $status,
+    if ($response === false) {
+        gateway_log('balance.error', [
+            'curl_error' => $curlErr,
+            'ssl_insecure' => $insecure,
+        ]);
+        return [
+            'success' => false,
+            'message' => 'cURL error: ' . ($curlErr ?: 'Unknown error'),
+            'http_code' => $httpCode ?: 0,
         ];
+    }
 
-        // If provider indicates missing API key or unauthorized, try next variant
-        $msgLower = strtolower($message);
-        if ($success) {
-            gateway_log('balance.success', [
-                'http_code' => $httpCode,
-                'balance' => $balance,
-                'status' => $status,
-            ]);
-            return $result;
-        } elseif ($httpCode === 401 || $httpCode === 403 || strpos($msgLower, 'api key is missing') !== false) {
-            gateway_log('balance.auth_retry', [
-                'http_code' => $httpCode,
-                'message' => $msgLower,
-            ]);
-            $lastResult = $result; // keep last error and continue
-            continue;
+    $data = json_decode($response, true);
+    $balance = null;
+    $message = '';
+    $success = false;
+    $status = '';
+
+    if (is_array($data)) {
+        $status = isset($data['status']) ? (string)$data['status'] : '';
+        $message = isset($data['message']) ? (string)$data['message'] : '';
+
+        if (isset($data['balance'])) {
+            $balance = $data['balance'];
+        } elseif (isset($data['credits'])) {
+            $balance = $data['credits'];
+        } elseif (isset($data['data']['balance'])) {
+            $balance = $data['data']['balance'];
+        }
+
+        if ($httpCode === 200 && (
+            (isset($data['success']) && $data['success'] === true) ||
+            (isset($data['status']) && in_array(strtolower((string)$data['status']), ['ok','success'])) ||
+            ($balance !== null)
+        )) {
+            $success = true;
+        }
+    } else {
+        if (is_numeric(trim($response))) {
+            $balance = (float)trim($response);
+            $success = true;
         } else {
-            gateway_log('balance.fail', [
-                'http_code' => $httpCode,
-                'message' => $message,
-                'status' => $status,
-            ]);
-            // Non-auth related error; return immediately
-            return $result;
+            $message = (string)$response;
         }
     }
 
-    return $lastResult;
+    $result = [
+        'success' => $success,
+        'balance' => $balance,
+        'raw' => $data ?? $response,
+        'http_code' => $httpCode,
+        'message' => $message,
+        'status' => $status,
+    ];
+
+    if ($success) {
+        gateway_log('balance.success', [
+            'http_code' => $httpCode,
+            'balance' => $balance,
+            'status' => $status,
+        ]);
+    } else {
+        gateway_log('balance.fail', [
+            'http_code' => $httpCode,
+            'message' => $message,
+            'status' => $status,
+        ]);
+    }
+
+    return $result;
 }
 
 // OneKhusa: Fetch access token using stored credentials for the given environment

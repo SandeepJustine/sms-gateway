@@ -20,7 +20,7 @@ $user_id = $_SESSION['user_id'];
 
 try {
     // Fetch user details
-    $stmt = $pdo->prepare('SELECT api_key, sms_balance FROM users WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT `api-key`, sms_balance FROM users WHERE id = ?');
     $stmt->execute([$user_id]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$user) {
@@ -28,14 +28,14 @@ try {
         echo json_encode(['success' => false, 'message' => 'User not found']);
         exit;
     }
-    if (empty($user['api_key'])) {
+    if (empty($user['api-key'])) {
         http_response_code(400);
         echo json_encode(['success' => false, 'message' => 'API key not set']);
         exit;
     }
 
     // Call gateway balance
-    $gateway = fetchGatewayBalance($user['api_key']);
+    $gateway = fetchGatewayBalance($user['api-key']);
     if (!$gateway['success']) {
         http_response_code($gateway['http_code'] ?: 502);
         echo json_encode([
